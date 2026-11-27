@@ -19,6 +19,7 @@
     <ProjectReference Include="..\SteelCue.Speech.Whisper\SteelCue.Speech.Whisper.csproj" />
     <ProjectReference Include="..\SteelCue.Providers\SteelCue.Providers.csproj" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SteelCue.Tests" />

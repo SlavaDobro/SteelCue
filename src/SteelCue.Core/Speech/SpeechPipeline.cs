@@ -12,7 +12,7 @@ public sealed record InterimTranscript(Speaker Speaker, long UtteranceId, string
 /// блоки идут через ограниченный канал, а промежуточные распознавания хранятся
 /// в одном слоте «самое свежее» и уступают финальным.
 /// </summary>
-public sealed class SpeechPipeline : IAsyncDisposable
+public sealed class SpeechPipeline : ISpeechPipeline
 {
     private const int AudioQueueCapacity = 512;
     private const int MaxPendingFinals = 16;

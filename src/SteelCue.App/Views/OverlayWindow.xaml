@@ -211,7 +211,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource SectionLabel}" VerticalAlignment="Center" Text="ПОДСКАЗКА" />
+                            <TextBlock Style="{StaticResource SectionLabel}" VerticalAlignment="Center" AutomationProperties.AutomationId="AnswerHeader" Text="{Binding AnswerHeader}" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <Button Style="{StaticResource IconButton}" Width="26" Height="26" FontSize="12" Content="&#xE72C;" ToolTip="Запросить новый ответ"
                                         AutomationProperties.AutomationId="RegenerateButton" AutomationProperties.Name="Повторить" Command="{Binding RegenerateCommand}" />
@@ -258,6 +258,16 @@
                                     Command="{Binding DismissErrorCommand}" />
                         </Grid>
                     </Border>
+                    <WrapPanel Margin="0,0,0,6">
+                        <Button Style="{StaticResource ChipButton}" Content="Уточняющие вопросы" ToolTip="Что спросить у собеседника"
+                                AutomationProperties.AutomationId="FollowUpsButton" Command="{Binding FollowUpsCommand}" />
+                        <Button Style="{StaticResource ChipButton}" Content="Итог" ToolTip="Краткий итог разговора"
+                                AutomationProperties.AutomationId="RecapButton" Command="{Binding RecapCommand}" />
+                        <Button Style="{StaticResource ChipButton}" Content="Экран" ToolTip="Анализ экрана (Ctrl+Alt+B)"
+                                AutomationProperties.AutomationId="ScreenButton" Command="{Binding AnalyzeScreenCommand}" />
+                        <Button Style="{StaticResource ChipButton}" Content="Спросить…" ToolTip="Свой вопрос (Ctrl+Alt+A)"
+                                AutomationProperties.AutomationId="AskOwnButton" Command="{Binding AskOwnCommand}" />
+                    </WrapPanel>
                     <TextBlock Margin="0,0,0,6" FontSize="12" Foreground="{DynamicResource CueMuted}" TextWrapping="Wrap"
                                AutomationProperties.AutomationId="NoticeText" Text="{Binding Notice}">
                         <TextBlock.Style>

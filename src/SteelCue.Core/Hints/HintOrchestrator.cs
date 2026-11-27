@@ -170,6 +170,43 @@ public sealed class HintOrchestrator : IAsyncDisposable
 
     public HintRequestOutcome RequestManual(bool force = false) => Submit(HintTrigger.Manual, force);
 
+    /// <summary>
+    /// Быстрое действие: уточняющие вопросы, итог, свой вопрос или анализ экрана.
+    /// Как и обычная подсказка, заменяет текущую генерацию, а не встаёт в очередь.
+    /// </summary>
+    public HintRequestOutcome RequestAction(HintAsk ask)
+    {
+        if (ask.Kind == HintKind.Answer)
+        {
+            return RequestManual();
+        }
+
+        HintOptions options;
+        lock (_gate)
+        {
+            options = _options;
+        }
+
+        var turn = _store.GetLastTurn(options.TurnMergeGap);
+        var needsConversation = ask.Kind is HintKind.FollowUps or HintKind.Recap;
+        if ((needsConversation && turn is null)
+            || (ask.Kind == HintKind.Custom && string.IsNullOrWhiteSpace(ask.Question))
+            || (ask.Kind == HintKind.Screen && ask.Screenshot is null))
+        {
+            return HintRequestOutcome.NoQuestion;
+        }
+
+        CancellationTokenSource? toCancel;
+        lock (_gate)
+        {
+            _requests.Writer.TryWrite(new PendingHint(++_latestSequence, HintTrigger.Manual, turn, ask));
+            toCancel = _activeCts;
+        }
+
+        TryCancel(toCancel);
+        return HintRequestOutcome.Queued;
+    }
+
     public void CancelCurrent()
     {
         CancellationTokenSource? cts;
@@ -281,7 +318,10 @@ public sealed class HintOrchestrator : IAsyncDisposable
                 return HintRequestOutcome.AlreadyAnswered;
             }
 
-            if (!force && _active?.Turn.Key == turn.Key && _active.Sequence == _latestSequence)
+            if (!force
+                && _active is { Ask.Kind: HintKind.Answer } active
+                && active.Turn?.Key == turn.Key
+                && active.Sequence == _latestSequence)
             {
                 return HintRequestOutcome.AlreadyRunning;
             }
@@ -291,7 +331,7 @@ public sealed class HintOrchestrator : IAsyncDisposable
                 _autoAttemptedThrough = turn.LastEntryId;
             }
 
-            var pending = new PendingHint(++_latestSequence, trigger, turn);
+            var pending = new PendingHint(++_latestSequence, trigger, turn, HintAsk.Answer);
             _requests.Writer.TryWrite(pending);
             toCancel = _activeCts;
         }
@@ -345,7 +385,7 @@ public sealed class HintOrchestrator : IAsyncDisposable
         try
         {
             var runtime = _runtimeFactory();
-            var prompt = PromptBuilder.Build(_store.Snapshot(), pending.Turn, runtime.Meeting);
+            var prompt = PromptBuilder.BuildFor(pending.Ask, _store.Snapshot(), pending.Turn, runtime.Meeting);
             var request = new LlmRequest(
                 runtime.Model,
                 prompt.SystemPrompt,
@@ -353,11 +393,12 @@ public sealed class HintOrchestrator : IAsyncDisposable
                 prompt.UserPrompt,
                 runtime.MaxOutputTokens,
                 runtime.IdleTimeout,
-                runtime.PreferFast);
+                runtime.PreferFast,
+                pending.Ask.Screenshot is { } screenshot ? [screenshot] : null);
 
-            Started?.Invoke(new HintStarted(runId, pending.Trigger, pending.Turn.Text));
+            Started?.Invoke(new HintStarted(runId, pending.Trigger, PromptBuilder.Describe(pending.Ask, pending.Turn)));
             started = true;
-            Diag.Info("Hints", $"Запрос #{runId}: {pending.Trigger}, провайдер {runtime.Provider.Id}.");
+            Diag.Info("Hints", $"Запрос #{runId}: {pending.Trigger}/{pending.Ask.Kind}, провайдер {runtime.Provider.Id}.");
 
             var truncated = false;
             var produced = new StringBuilder();
@@ -385,7 +426,10 @@ public sealed class HintOrchestrator : IAsyncDisposable
 
             lock (_gate)
             {
-                _answeredThrough = Math.Max(_answeredThrough, pending.Turn.LastEntryId);
+                if (pending.Ask.Kind == HintKind.Answer && pending.Turn is { } answered)
+                {
+                    _answeredThrough = Math.Max(_answeredThrough, answered.LastEntryId);
+                }
             }
 
             Diag.Info("Hints", $"Запрос #{runId} завершён.");
@@ -439,5 +483,5 @@ public sealed class HintOrchestrator : IAsyncDisposable
         }
     }
 
-    private sealed record PendingHint(long Sequence, HintTrigger Trigger, ConversationTurn Turn);
+    private sealed record PendingHint(long Sequence, HintTrigger Trigger, ConversationTurn? Turn, HintAsk Ask);
 }

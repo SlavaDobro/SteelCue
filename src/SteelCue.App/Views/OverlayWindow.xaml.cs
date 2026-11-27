@@ -49,6 +49,7 @@ public partial class OverlayWindow : Window
         viewModel.ThemeChanged += () => ((App)Application.Current).ApplyTheme(services.Settings.Overlay.Theme);
         viewModel.MinimizeRequested += () => WindowState = WindowState.Minimized;
         viewModel.CloseRequested += () => Close();
+        viewModel.CustomQuestionRequested += OpenQuestionDialog;
     }
 
     public IReadOnlyDictionary<HotkeyAction, string> ApplyHotkeys()
@@ -68,6 +69,8 @@ public partial class OverlayWindow : Window
             [HotkeyAction.ClearContext] = keys.ClearContext,
             [HotkeyAction.ToggleAuto] = keys.ToggleAuto,
             [HotkeyAction.ToggleOverlay] = keys.ToggleOverlay,
+            [HotkeyAction.Screen] = keys.Screen,
+            [HotkeyAction.CustomQuestion] = keys.CustomQuestion,
         });
 
         if (problems.Count > 0)
@@ -157,6 +160,12 @@ public partial class OverlayWindow : Window
             return;
         }
 
+        if (action == HotkeyAction.CustomQuestion)
+        {
+            OpenQuestionDialog();
+            return;
+        }
+
         _viewModel.HandleHotkey(action);
     }
 
@@ -177,6 +186,32 @@ public partial class OverlayWindow : Window
 
         Topmost = false;
         Topmost = true;
+    }
+
+    private bool _questionOpen;
+
+    private async void OpenQuestionDialog()
+    {
+        if (_questionOpen)
+        {
+            return;
+        }
+
+        _questionOpen = true;
+        try
+        {
+            // Снимок делаем до открытия окна вопроса, чтобы на нём был экран пользователя.
+            var screenshot = _viewModel.TryCaptureScreen();
+            var dialog = new QuestionWindow(this);
+            if (dialog.ShowDialog() == true)
+            {
+                await _viewModel.SubmitCustomAsync(dialog.Question, dialog.WantsScreenshot ? screenshot : null);
+            }
+        }
+        finally
+        {
+            _questionOpen = false;
+        }
     }
 
     private void OpenSettings()

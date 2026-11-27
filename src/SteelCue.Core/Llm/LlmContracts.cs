@@ -61,7 +61,16 @@ public sealed record LlmRequest(
     string UserPrompt,
     int MaxOutputTokens,
     TimeSpan IdleTimeout,
-    bool PreferFast = false);
+    bool PreferFast = false,
+    IReadOnlyList<LlmImage>? Images = null);
+
+/// <summary>Изображение для модели (снимок экрана). Хранится только в памяти.</summary>
+public sealed record LlmImage(string MediaType, byte[] Data, int Width, int Height)
+{
+    public string ToDataUri() => $"data:{MediaType};base64,{Convert.ToBase64String(Data)}";
+
+    public override string ToString() => $"LlmImage({MediaType}, {Width}x{Height}, {Data.Length} bytes)";
+}
 
 public enum LlmFinishReason
 {

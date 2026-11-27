@@ -9,6 +9,7 @@ using SteelCue.App.Interop;
 using SteelCue.App.Services;
 using SteelCue.Core.Audio;
 using SteelCue.Core.Diagnostics;
+using SteelCue.Core.Hints;
 using SteelCue.Core.Llm;
 using SteelCue.Core.Settings;
 using SteelCue.Core.Speech;
@@ -74,6 +75,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         _contextChars = _draft.Hints.ContextChars;
         _turnMergeSeconds = _draft.Hints.TurnMergeSeconds;
         _autoSettleSeconds = _draft.Hints.AutoSettleSeconds;
+        _selectedEngine = Engines.First(e => e.Value == _draft.Speech.Engine);
+        _realtimeModel = _draft.Speech.RealtimeModel;
+        _realtimeTranscriptionModel = _draft.Speech.RealtimeTranscriptionModel;
+        _realtimeEndpoint = _draft.Speech.RealtimeEndpoint ?? string.Empty;
+        _selectedProfile = HintProfiles.Find(_draft.Hints.ProfileId);
+        _customInstruction = _draft.Hints.CustomInstruction ?? string.Empty;
+        if (!RealtimeModels.Contains(_realtimeModel))
+        {
+            RealtimeModels.Insert(0, _realtimeModel);
+        }
 
         var keys = _draft.Hotkeys;
         Hotkeys =
@@ -85,6 +96,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             new(HotkeyAction.ClearContext, "Очистить контекст", keys.ClearContext),
             new(HotkeyAction.ToggleAuto, "Авторежим вкл/выкл", keys.ToggleAuto),
             new(HotkeyAction.ToggleOverlay, "Показать / скрыть окно", keys.ToggleOverlay),
+            new(HotkeyAction.Screen, "Анализ экрана", keys.Screen),
+            new(HotkeyAction.CustomQuestion, "Свой вопрос", keys.CustomQuestion),
         ];
 
         RefreshDevices();
@@ -94,6 +107,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     public event Action? CloseRequested;
+
+    public event Action? FilesRequested;
 
     public event Action<AppSettings, IReadOnlyList<HotkeyRow>>? Saved;
 
@@ -111,6 +126,22 @@ public sealed partial class SettingsViewModel : ObservableObject
         new(RecognitionLanguage.Russian, "Русский"),
         new(RecognitionLanguage.English, "English"),
     ];
+
+    public IReadOnlyList<Choice<SpeechEngine>> Engines { get; } =
+    [
+        new(SpeechEngine.LocalWhisper, "Локальный Whisper + выбранная ИИ-модель"),
+        new(SpeechEngine.OpenAiRealtime, "OpenAI Realtime: одна модель слушает и отвечает"),
+    ];
+
+    public IReadOnlyList<HintProfile> Profiles => HintProfiles.All;
+
+    public ObservableCollection<string> RealtimeModels { get; } = ["gpt-realtime-2.1", "gpt-realtime-2.1-mini"];
+
+    public IReadOnlyList<string> TranscriptionModels { get; } = ["gpt-4o-mini-transcribe", "gpt-4o-transcribe", "gpt-transcribe"];
+
+    public bool IsRealtime => SelectedEngine.Value == SpeechEngine.OpenAiRealtime;
+
+    public bool IsWhisper => !IsRealtime;
 
     public IReadOnlyList<Choice<ComputePreference>> ComputeOptions { get; } =
     [
@@ -216,6 +247,34 @@ public sealed partial class SettingsViewModel : ObservableObject
     private double _autoSettleSeconds;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRealtime), nameof(IsWhisper))]
+    private Choice<SpeechEngine> _selectedEngine;
+
+    [ObservableProperty]
+    private string _realtimeModel;
+
+    [ObservableProperty]
+    private string _realtimeTranscriptionModel;
+
+    [ObservableProperty]
+    private string _realtimeEndpoint;
+
+    [ObservableProperty]
+    private string _realtimeStatus = string.Empty;
+
+    [ObservableProperty]
+    private HintProfile _selectedProfile;
+
+    [ObservableProperty]
+    private string _customInstruction;
+
+    [ObservableProperty]
+    private string _referenceStatus = string.Empty;
+
+    [ObservableProperty]
+    private bool _isImporting;
+
+    [ObservableProperty]
     private string _saveStatus = string.Empty;
 
     /// <summary>Ключ передаётся из PasswordBox напрямую и не хранится в свойствах модели.</summary>
@@ -299,6 +358,109 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             IsLoadingModels = false;
         }
+    }
+
+    /// <summary>Список Realtime-моделей, доступных ключу OpenAI.</summary>
+    [RelayCommand]
+    private async Task LoadRealtimeModelsAsync()
+    {
+        var provider = _services.Providers.Find("openai");
+        if (provider is null)
+        {
+            return;
+        }
+
+        RealtimeStatus = "Загружаю список…";
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+            var models = await provider.ListModelsAsync(_services.BuildConnection(provider), cts.Token);
+            var realtime = models.Select(m => m.Id).Where(id => id.Contains("realtime", StringComparison.OrdinalIgnoreCase)).ToList();
+
+            var current = RealtimeModel;
+            RealtimeModels.Clear();
+            foreach (var id in realtime)
+            {
+                RealtimeModels.Add(id);
+            }
+
+            RealtimeModel = current;
+            RealtimeStatus = realtime.Count == 0
+                ? "Ключ OpenAI работает, но Realtime-модели ему недоступны."
+                : $"Ключ OpenAI работает, Realtime-моделей: {realtime.Count}.";
+        }
+        catch (LlmException ex)
+        {
+            RealtimeStatus = ex.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            RealtimeStatus = "Сервер не ответил вовремя.";
+        }
+    }
+
+    [RelayCommand]
+    private void AddFiles() => FilesRequested?.Invoke();
+
+    [RelayCommand]
+    private void ClearReference()
+    {
+        ReferenceText = string.Empty;
+        ReferenceStatus = "Справка очищена. Нажмите «Сохранить».";
+    }
+
+    /// <summary>Добавляет текст файлов в справку. Ничего не обрезается молча: обо всём сообщается.</summary>
+    public async Task ImportFilesAsync(IReadOnlyList<string> paths)
+    {
+        IsImporting = true;
+        ReferenceStatus = "Читаю файлы…";
+        var builder = new System.Text.StringBuilder(ReferenceText.TrimEnd());
+        var added = 0;
+        var problems = new List<string>();
+        const string marker = "\n[…дальше файл не поместился в лимит справки]\n";
+
+        foreach (var path in paths)
+        {
+            var name = Path.GetFileName(path);
+            string text;
+            try
+            {
+                text = await Task.Run(() => DocumentImporter.ReadText(path));
+            }
+            catch (DocumentImportException ex)
+            {
+                problems.Add($"{name}: {ex.Message}");
+                continue;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                problems.Add($"{name}: не удалось открыть файл (он занят или нет доступа)");
+                continue;
+            }
+
+            var block = (builder.Length > 0 ? "\n\n" : string.Empty) + $"=== Файл: {name} ===\n{text}";
+            var room = MaxReferenceChars - builder.Length;
+            if (room < 300)
+            {
+                problems.Add($"{name}: не поместился, справка уже заполнена");
+                continue;
+            }
+
+            if (block.Length > room)
+            {
+                block = block[..(room - marker.Length)] + marker;
+                problems.Add($"{name}: добавлен частично, длиннее оставшегося места ({room:N0} символов)");
+            }
+
+            builder.Append(block);
+            added++;
+        }
+
+        ReferenceText = builder.ToString();
+        IsImporting = false;
+        ReferenceStatus = (added > 0 ? $"Добавлено файлов: {added}. Нажмите «Сохранить». " : string.Empty)
+                          + string.Join("; ", problems);
+        Diag.Info("Settings", $"Импорт файлов: добавлено {added}, проблем {problems.Count}.");
     }
 
     [RelayCommand]
@@ -405,6 +567,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         _draft.Hints.ContextChars = Math.Clamp(ContextChars, 500, 100_000);
         _draft.Hints.TurnMergeSeconds = Math.Clamp(TurnMergeSeconds, 0.5, 30);
         _draft.Hints.AutoSettleSeconds = Math.Clamp(AutoSettleSeconds, 0.2, 10);
+        _draft.Hints.ProfileId = SelectedProfile.Id;
+        _draft.Hints.CustomInstruction = string.IsNullOrWhiteSpace(CustomInstruction) ? null : CustomInstruction.Trim();
+
+        _draft.Speech.Engine = SelectedEngine.Value;
+        _draft.Speech.RealtimeModel = string.IsNullOrWhiteSpace(RealtimeModel) ? "gpt-realtime-2.1" : RealtimeModel.Trim();
+        _draft.Speech.RealtimeTranscriptionModel = string.IsNullOrWhiteSpace(RealtimeTranscriptionModel)
+            ? "gpt-4o-mini-transcribe"
+            : RealtimeTranscriptionModel.Trim();
+        _draft.Speech.RealtimeEndpoint = string.IsNullOrWhiteSpace(RealtimeEndpoint) ? null : RealtimeEndpoint.Trim();
 
         var keys = _draft.Hotkeys;
         keys.Ask = GestureOf(HotkeyAction.Ask);
@@ -414,6 +585,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         keys.ClearContext = GestureOf(HotkeyAction.ClearContext);
         keys.ToggleAuto = GestureOf(HotkeyAction.ToggleAuto);
         keys.ToggleOverlay = GestureOf(HotkeyAction.ToggleOverlay);
+        keys.Screen = GestureOf(HotkeyAction.Screen);
+        keys.CustomQuestion = GestureOf(HotkeyAction.CustomQuestion);
 
         // Настройки окна могли измениться в оверлее, пока открыт этот диалог.
         _draft.Overlay = _services.Settings.Overlay;

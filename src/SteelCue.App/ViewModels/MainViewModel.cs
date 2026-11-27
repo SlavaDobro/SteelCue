@@ -8,7 +8,9 @@ using SteelCue.App.Interop;
 using SteelCue.App.Services;
 using SteelCue.Core.Audio;
 using SteelCue.Core.Conversation;
+using SteelCue.Core.Diagnostics;
 using SteelCue.Core.Hints;
+using SteelCue.Core.Llm;
 using SteelCue.Core.Settings;
 using SteelCue.Core.Speech;
 
@@ -85,6 +87,7 @@ public sealed partial class MainViewModel : ObservableObject
         _isDarkTheme = overlay.Theme == AppTheme.Dark;
         _isAutoMode = services.Settings.Hints.AutoMode;
         _excludeFromCapture = overlay.ExcludeFromCapture;
+        _answerHeader = BuildAnswerHeader();
 
         _uiTimer = new DispatcherTimer(DispatcherPriority.Render, dispatcher) { Interval = TimeSpan.FromMilliseconds(50) };
         _uiTimer.Tick += (_, _) => FlushUi();
@@ -148,6 +151,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public event Action? CloseRequested;
 
+    public event Action? CustomQuestionRequested;
+
     public ObservableCollection<TranscriptLine> Lines { get; } = [];
 
     [ObservableProperty]
@@ -167,6 +172,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _answerText = string.Empty;
+
+    [ObservableProperty]
+    private string _answerHeader;
 
     [ObservableProperty]
     private string _questionText = string.Empty;
@@ -242,6 +250,9 @@ public sealed partial class MainViewModel : ObservableObject
             case HotkeyAction.ClearContext:
                 ClearContext();
                 break;
+            case HotkeyAction.Screen:
+                _ = AnalyzeScreenAsync();
+                break;
             case HotkeyAction.ToggleAuto:
                 IsAutoMode = !IsAutoMode;
                 ShowNotice(IsAutoMode ? "Автоматический режим включён" : "Ручной режим");
@@ -277,6 +288,7 @@ public sealed partial class MainViewModel : ObservableObject
     public void ReloadFromSettings()
     {
         var settings = _services.Settings;
+        AnswerHeader = BuildAnswerHeader();
         FontSizeValue = settings.Overlay.FontSize;
         WindowOpacity = settings.Overlay.Opacity;
         IsDarkTheme = settings.Overlay.Theme == AppTheme.Dark;
@@ -348,6 +360,59 @@ public sealed partial class MainViewModel : ObservableObject
         finally
         {
             _asking = false;
+        }
+    }
+
+    [RelayCommand]
+    private Task FollowUpsAsync() => SubmitActionAsync(new HintAsk(HintKind.FollowUps));
+
+    [RelayCommand]
+    private Task RecapAsync() => SubmitActionAsync(new HintAsk(HintKind.Recap));
+
+    [RelayCommand]
+    private Task AnalyzeScreenAsync()
+    {
+        var screenshot = TryCaptureScreen();
+        return screenshot is null ? Task.CompletedTask : SubmitActionAsync(new HintAsk(HintKind.Screen, null, screenshot));
+    }
+
+    [RelayCommand]
+    private void AskOwn() => CustomQuestionRequested?.Invoke();
+
+    /// <summary>Свой вопрос пользователя, при желании со снимком экрана.</summary>
+    public Task SubmitCustomAsync(string question, LlmImage? screenshot) =>
+        SubmitActionAsync(screenshot is null
+            ? new HintAsk(HintKind.Custom, question)
+            : new HintAsk(HintKind.Screen, string.IsNullOrWhiteSpace(question) ? null : question, screenshot));
+
+    public LlmImage? TryCaptureScreen()
+    {
+        try
+        {
+            var screenshot = ScreenCapture.CaptureActiveMonitor();
+            Diag.Info("Hints", $"Снимок экрана {screenshot.Width}x{screenshot.Height}, {screenshot.Data.Length / 1024} КБ.");
+            return screenshot;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or OutOfMemoryException)
+        {
+            Diag.Error("Hints", "Не удалось сделать снимок экрана.", ex);
+            ShowNotice("Не удалось сделать снимок экрана.");
+            return null;
+        }
+    }
+
+    private async Task SubmitActionAsync(HintAsk ask)
+    {
+        _hintError = null;
+        RefreshStatus();
+
+        // Дописываем начатую реплику, чтобы она попала в контекст.
+        await _services.Session.FlushAsync(TimeSpan.FromSeconds(3));
+        if (_services.Hints.RequestAction(ask) == HintRequestOutcome.NoQuestion)
+        {
+            ShowNotice(ask.Kind is HintKind.FollowUps or HintKind.Recap
+                ? "Пока нет реплик: сначала нужен разговор."
+                : "Введите вопрос.");
         }
     }
 
@@ -464,6 +529,13 @@ public sealed partial class MainViewModel : ObservableObject
         {
             ExclusionChanged?.Invoke();
         }
+    }
+
+    private string BuildAnswerHeader()
+    {
+        var profile = SteelCue.Core.Hints.HintProfiles.Find(_services.Settings.Hints.ProfileId);
+        var header = "ПОДСКАЗКА · " + profile.Name.ToUpperInvariant();
+        return _services.IsRealtimeMode ? header + " · REALTIME" : header;
     }
 
     private void Post(Action action)

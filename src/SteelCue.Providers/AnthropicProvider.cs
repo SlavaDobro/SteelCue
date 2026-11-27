@@ -174,6 +174,18 @@ public sealed class AnthropicProvider : ILlmProvider
             });
         }
 
+        foreach (var image in request.Images ?? [])
+        {
+            content.Add(new BetaImageBlockParam
+            {
+                Source = new BetaBase64ImageSource
+                {
+                    Data = Convert.ToBase64String(image.Data),
+                    MediaType = image.MediaType == "image/png" ? MediaType.ImagePng : MediaType.ImageJpeg,
+                },
+            });
+        }
+
         content.Add(new BetaTextBlockParam { Text = request.UserPrompt });
 
         var parameters = new MessageCreateParams

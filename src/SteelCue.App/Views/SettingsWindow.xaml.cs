@@ -28,6 +28,7 @@ public partial class SettingsWindow : Window
 
         _viewModel.CloseRequested += Close;
         _viewModel.Saved += OnSaved;
+        _viewModel.FilesRequested += OnFilesRequested;
         Closed += (_, _) =>
         {
             _viewModel.CancelDownload();
@@ -48,6 +49,21 @@ public partial class SettingsWindow : Window
         foreach (var row in rows)
         {
             row.Problem = problems.GetValueOrDefault(row.Action, string.Empty);
+        }
+    }
+
+    private async void OnFilesRequested()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Файлы для справки",
+            Filter = DocumentImporter.DialogFilter,
+            Multiselect = true,
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            await _viewModel.ImportFilesAsync(dialog.FileNames);
         }
     }
 

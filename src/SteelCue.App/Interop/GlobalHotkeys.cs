@@ -14,6 +14,8 @@ public enum HotkeyAction
     ClearContext,
     ToggleAuto,
     ToggleOverlay,
+    Screen,
+    CustomQuestion,
 }
 
 /// <summary>Глобальные горячие клавиши через RegisterHotKey.</summary>

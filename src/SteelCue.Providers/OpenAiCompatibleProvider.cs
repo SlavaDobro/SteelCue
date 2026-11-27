@@ -84,7 +84,15 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
             ? request.UserPrompt
             : request.StableContext + "\n" + request.UserPrompt;
 
-        ChatMessage[] messages = [new SystemChatMessage(request.SystemPrompt), new UserChatMessage(userText)];
+        var userParts = new List<ChatMessageContentPart>();
+        foreach (var image in request.Images ?? [])
+        {
+            userParts.Add(ChatMessageContentPart.CreateImagePart(
+                BinaryData.FromBytes(image.Data), image.MediaType, ChatImageDetailLevel.High));
+        }
+
+        userParts.Add(ChatMessageContentPart.CreateTextPart(userText));
+        ChatMessage[] messages = [new SystemChatMessage(request.SystemPrompt), new UserChatMessage(userParts)];
 
         var chatOptions = new ChatCompletionOptions();
         if (_isOfficial)

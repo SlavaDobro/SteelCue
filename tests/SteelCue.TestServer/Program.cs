@@ -29,13 +29,24 @@ static async Task<int> ServeAsync(int port, string logPath)
     await using var server = new FakeLlmServer(port);
     server.Handler = request =>
     {
-        File.AppendAllText(logPath, request.Body + Environment.NewLine);
+        // Снимок экрана в журнал не пишем: вместо base64 только размер.
+        var body = System.Text.RegularExpressions.Regex.Replace(
+            request.Body,
+            "data:image/(jpeg|png);base64,[A-Za-z0-9+/=]+",
+            match => $"data:image/{match.Groups[1].Value};base64,<{match.Length} chars>");
+        File.AppendAllText(logPath, body + Environment.NewLine);
         return new FakeResponse.Stream(
             ["Тестовый ", "потоковый ", "ответ: ", "сервер ", "получил ", "вопрос."],
             DelayMs: 60);
     };
 
-    Console.WriteLine($"listening {server.OpenAiUri}");
+    // Рядом, на следующем порту, — сервер с протоколом OpenAI Realtime.
+    await using var realtime = new FakeRealtimeServer(port + 1)
+    {
+        Transcript = "Расскажите, как вы организуете работу команды?",
+    };
+
+    Console.WriteLine($"listening {server.OpenAiUri} and {realtime.Endpoint}");
     await Task.Delay(Timeout.Infinite);
     return 0;
 }

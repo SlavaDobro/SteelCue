@@ -34,6 +34,33 @@
             <TabItem Header="Распознавание">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="4,4,14,14">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Режим" />
+                        <ComboBox AutomationProperties.AutomationId="SpeechEngine" ItemsSource="{Binding Engines}" SelectedItem="{Binding SelectedEngine}" />
+
+                        <StackPanel Visibility="{Binding IsRealtime, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Звук собеседника отправляется в OpenAI. Модель сама его слушает и отвечает текстом только на вопросы. Нужен ключ OpenAI на вкладке «Модели ИИ». Микрофон в этом режиме не используется. Звук тарифицируется отдельно, это дороже локального режима." />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Realtime-модель" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox AutomationProperties.AutomationId="RealtimeModel" IsEditable="True" ItemsSource="{Binding RealtimeModels}"
+                                          Text="{Binding RealtimeModel, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Grid.Column="1" Margin="8,0,0,0" Content="Проверить ключ и загрузить список" Command="{Binding LoadRealtimeModelsCommand}" />
+                            </Grid>
+                            <TextBlock Style="{StaticResource Hint}" Text="gpt-realtime-2.1 — лучшее качество, gpt-realtime-2.1-mini — примерно втрое дешевле." />
+                            <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="RealtimeStatus" Text="{Binding RealtimeStatus}" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Модель расшифровки (текст в окне)" />
+                            <ComboBox IsEditable="True" ItemsSource="{Binding TranscriptionModels}"
+                                      Text="{Binding RealtimeTranscriptionModel, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Свой адрес Realtime (необязательно)" />
+                            <TextBox AutomationProperties.AutomationId="RealtimeEndpoint" Text="{Binding RealtimeEndpoint, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Пусто — официальный wss://api.openai.com/v1/realtime." />
+                        </StackPanel>
+
+                        <StackPanel Visibility="{Binding IsWhisper, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Style="{StaticResource FieldLabel}" Text="Модель Whisper" />
                         <ComboBox AutomationProperties.AutomationId="WhisperModel" ItemsSource="{Binding WhisperModels}" SelectedItem="{Binding SelectedWhisperModel}" />
                         <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="ModelStatus" Text="{Binding ModelStatus}" />
@@ -43,6 +70,8 @@
                             <Button AutomationProperties.AutomationId="DownloadModel" Content="Скачать модель" IsEnabled="{Binding CanDownloadModel}" Command="{Binding DownloadModelCommand}" />
                             <Button Margin="8,0,0,0" Content="Прервать" Command="{Binding StopDownloadCommand}"
                                     Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+
                         </StackPanel>
 
                         <TextBlock Style="{StaticResource FieldLabel}" Text="Язык" />
@@ -125,6 +154,15 @@
                     <StackPanel Margin="4,4,14,14">
                         <CheckBox Margin="0,10,0,0" Content="Автоматически подсказывать после законченного вопроса" IsChecked="{Binding AutoMode}" />
 
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Профиль" />
+                        <ComboBox AutomationProperties.AutomationId="Profile" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Профиль подстраивает подсказки под тип разговора." />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Свои пожелания к подсказкам" />
+                        <TextBox AutomationProperties.AutomationId="CustomInstruction" Height="60" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="1000"
+                                 Text="{Binding CustomInstruction, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Например: «отвечай короче», «добавляй английские термины»." />
+
                         <TextBlock Style="{StaticResource FieldLabel}" Text="Тема встречи" />
                         <TextBox AutomationProperties.AutomationId="MeetingTopic" MaxLength="300" Text="{Binding MeetingTopic, UpdateSourceTrigger=PropertyChanged}" />
 
@@ -132,6 +170,12 @@
                         <TextBox AutomationProperties.AutomationId="ReferenceText" Height="150" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                                  MaxLength="60000" Text="{Binding ReferenceText, UpdateSourceTrigger=PropertyChanged}" />
                         <TextBlock Style="{StaticResource Hint}" Text="{Binding ReferenceCounter}" />
+                        <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
+                            <Button AutomationProperties.AutomationId="AddFiles" Content="Добавить файл (PDF, DOCX, TXT)…" Command="{Binding AddFilesCommand}" />
+                            <Button Margin="8,0,0,0" Content="Очистить справку" Command="{Binding ClearReferenceCommand}" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="ReferenceStatus" Text="{Binding ReferenceStatus}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Резюме, описание вакансии, тезисы презентации. Текст отправляется ИИ-модели вместе с запросом." />
 
                         <Grid Margin="0,4,0,0">
                             <Grid.ColumnDefinitions>

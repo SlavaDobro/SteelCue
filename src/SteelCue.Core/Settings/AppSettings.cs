@@ -38,8 +38,27 @@ public enum ComputePreference
     Cpu,
 }
 
+public enum SpeechEngine
+{
+    /// <summary>Локальный Whisper распознаёт речь, выбранная ИИ-модель отвечает по тексту.</summary>
+    LocalWhisper,
+
+    /// <summary>Одна облачная модель OpenAI Realtime слушает звук и отвечает.</summary>
+    OpenAiRealtime,
+}
+
 public sealed class SpeechSettings
 {
+    public SpeechEngine Engine { get; set; } = SpeechEngine.LocalWhisper;
+
+    public string RealtimeModel { get; set; } = "gpt-realtime-2.1";
+
+    /// <summary>Модель расшифровки для показа текста в окне (в режиме Realtime).</summary>
+    public string RealtimeTranscriptionModel { get; set; } = "gpt-4o-mini-transcribe";
+
+    /// <summary>Свой адрес WebSocket (прокси или совместимый сервер). Пусто — официальный OpenAI.</summary>
+    public string? RealtimeEndpoint { get; set; }
+
     public string ModelName { get; set; } = "small";
 
     public RecognitionLanguage Language { get; set; } = RecognitionLanguage.Auto;
@@ -75,6 +94,10 @@ public sealed class HintSettings
     public string? MeetingTopic { get; set; }
 
     public string? ReferenceText { get; set; }
+
+    public string ProfileId { get; set; } = "general";
+
+    public string? CustomInstruction { get; set; }
 
     public int ContextEntries { get; set; } = 40;
 
@@ -126,6 +149,10 @@ public sealed class HotkeySettings
     public string ToggleAuto { get; set; } = "Ctrl+Alt+M";
 
     public string ToggleOverlay { get; set; } = "Ctrl+Alt+H";
+
+    public string Screen { get; set; } = "Ctrl+Alt+B";
+
+    public string CustomQuestion { get; set; } = "Ctrl+Alt+A";
 }
 
 public static class AppPaths

@@ -7,6 +7,7 @@ using SteelCue.Core.Llm;
 using SteelCue.Core.Settings;
 using SteelCue.Core.Speech;
 using SteelCue.Providers;
+using SteelCue.Providers.Realtime;
 
 namespace SteelCue.App.Services;
 
@@ -24,12 +25,13 @@ public sealed class AppServices : IAsyncDisposable
         Devices = new AudioDeviceCatalog();
         Conversation = new ConversationStore(Settings.Hints.ContextEntries, Settings.Hints.ContextChars);
         Transcribers = new TranscriberHost(() => Settings.Speech);
+        Realtime = new RealtimeHub();
+        RealtimeAnswers = new RealtimeAnswerProvider(Realtime);
 
         Session = new SessionController(
             new WasapiAudioCapture(),
-            async ct => await Transcribers.GetAsync(ct).ConfigureAwait(false),
+            CreatePipelineAsync,
             Conversation,
-            BuildWhisperPrompt,
             BuildSessionConfig);
 
         Hints = new HintOrchestrator(
@@ -68,6 +70,46 @@ public sealed class AppServices : IAsyncDisposable
     public SessionController Session { get; }
 
     public HintOrchestrator Hints { get; }
+
+    public RealtimeHub Realtime { get; }
+
+    public RealtimeAnswerProvider RealtimeAnswers { get; }
+
+    public bool IsRealtimeMode => Settings.Speech.Engine == SpeechEngine.OpenAiRealtime;
+
+    public MeetingContext BuildMeetingContext() => new(
+        Settings.Hints.MeetingTopic,
+        Settings.Hints.ReferenceText,
+        HintProfiles.Find(Settings.Hints.ProfileId).Instruction,
+        Settings.Hints.CustomInstruction);
+
+    /// <summary>Параметры сессии Realtime. Ключ берётся от провайдера OpenAI.</summary>
+    public RealtimeOptions BuildRealtimeOptions()
+    {
+        var speech = Settings.Speech;
+        var endpoint = OpenAiRealtimeClient.OfficialEndpoint;
+        if (!string.IsNullOrWhiteSpace(speech.RealtimeEndpoint)
+            && !Uri.TryCreate(speech.RealtimeEndpoint.Trim(), UriKind.Absolute, out endpoint))
+        {
+            throw new LlmException(LlmErrorKind.NotConfigured, "Укажите корректный адрес Realtime (wss://…).");
+        }
+
+        var language = speech.Language switch
+        {
+            RecognitionLanguage.Russian => "ru",
+            RecognitionLanguage.English => "en",
+            _ => null,
+        };
+
+        return new RealtimeOptions(
+            endpoint!,
+            Secrets.Get(SecretName("openai")),
+            string.IsNullOrWhiteSpace(speech.RealtimeModel) ? "gpt-realtime-2.1" : speech.RealtimeModel.Trim(),
+            PromptBuilder.BuildSystemPrompt(BuildMeetingContext()),
+            string.IsNullOrWhiteSpace(speech.RealtimeTranscriptionModel) ? "gpt-4o-mini-transcribe" : speech.RealtimeTranscriptionModel.Trim(),
+            language,
+            Math.Clamp(speech.EndSilenceMs, 200, 3000));
+    }
 
     public static string SecretName(string providerId) => $"api-key/{providerId}";
 
@@ -108,9 +150,36 @@ public sealed class AppServices : IAsyncDisposable
         await Transcribers.DisposeAsync().ConfigureAwait(false);
     }
 
+    private async Task<ISpeechPipeline> CreatePipelineAsync(SessionConfig config, CancellationToken cancellationToken)
+    {
+        if (IsRealtimeMode)
+        {
+            var options = BuildRealtimeOptions();
+            return await RealtimeSpeechPipeline.StartAsync(
+                Realtime,
+                ct => OpenAiRealtimeClient.ConnectAsync(options, ct),
+                Conversation,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        var transcriber = await Transcribers.GetAsync(cancellationToken).ConfigureAwait(false);
+        return new SpeechPipeline(transcriber, Conversation, config.Segmenter, BuildWhisperPrompt);
+    }
+
     private HintRuntime BuildHintRuntime()
     {
         var llm = Settings.Llm;
+        if (IsRealtimeMode)
+        {
+            // Отвечает та же модель, что слушает разговор.
+            return new HintRuntime(
+                RealtimeAnswers,
+                new LlmConnection(null),
+                Settings.Speech.RealtimeModel,
+                llm.MaxOutputTokens,
+                TimeSpan.FromSeconds(Math.Clamp(llm.TimeoutSeconds, 5, 300)),
+                BuildMeetingContext());
+        }
         var provider = Providers.Find(llm.ProviderId)
                        ?? throw new LlmException(LlmErrorKind.NotConfigured, "Выберите провайдера в настройках.");
 
@@ -131,7 +200,7 @@ public sealed class AppServices : IAsyncDisposable
             model,
             llm.MaxOutputTokens,
             TimeSpan.FromSeconds(Math.Clamp(llm.TimeoutSeconds, 5, 300)),
-            new MeetingContext(Settings.Hints.MeetingTopic, Settings.Hints.ReferenceText),
+            BuildMeetingContext(),
             llm.ClaudeFastMode);
     }
 
@@ -150,7 +219,7 @@ public sealed class AppServices : IAsyncDisposable
             try
             {
                 var provider = Providers.Find(Settings.Llm.ProviderId);
-                if (provider is null)
+                if (provider is null || IsRealtimeMode)
                 {
                     return;
                 }

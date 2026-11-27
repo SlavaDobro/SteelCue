@@ -19,27 +19,24 @@ public sealed record SessionConfig(CaptureOptions Capture, SegmenterOptions Segm
 public sealed class SessionController : IAsyncDisposable
 {
     private readonly IAudioCapture _capture;
-    private readonly Func<CancellationToken, Task<ITranscriber>> _getTranscriber;
+    private readonly Func<SessionConfig, CancellationToken, Task<ISpeechPipeline>> _createPipeline;
     private readonly ConversationStore _store;
-    private readonly Func<string?> _promptProvider;
     private readonly Func<SessionConfig> _configProvider;
     private readonly SemaphoreSlim _transition = new(1, 1);
 
-    private volatile SpeechPipeline? _pipeline;
+    private volatile ISpeechPipeline? _pipeline;
     private CancellationTokenSource? _startCts;
     private volatile SessionState _state = SessionState.Stopped;
 
     public SessionController(
         IAudioCapture capture,
-        Func<CancellationToken, Task<ITranscriber>> getTranscriber,
+        Func<SessionConfig, CancellationToken, Task<ISpeechPipeline>> createPipeline,
         ConversationStore store,
-        Func<string?> promptProvider,
         Func<SessionConfig> configProvider)
     {
         _capture = capture;
-        _getTranscriber = getTranscriber;
+        _createPipeline = createPipeline;
         _store = store;
-        _promptProvider = promptProvider;
         _configProvider = configProvider;
 
         _capture.SamplesAvailable += OnSamples;
@@ -72,7 +69,7 @@ public sealed class SessionController : IAsyncDisposable
     public async Task StartAsync()
     {
         await _transition.WaitAsync().ConfigureAwait(false);
-        SpeechPipeline? pipeline = null;
+        ISpeechPipeline? pipeline = null;
         try
         {
             if (_state != SessionState.Stopped)
@@ -85,9 +82,7 @@ public sealed class SessionController : IAsyncDisposable
             Volatile.Write(ref _startCts, cts);
 
             var config = _configProvider();
-            var transcriber = await _getTranscriber(cts.Token).ConfigureAwait(false);
-
-            pipeline = new SpeechPipeline(transcriber, _store, config.Segmenter, _promptProvider);
+            pipeline = await _createPipeline(config, cts.Token).ConfigureAwait(false);
             pipeline.InterimReceived += OnInterim;
             pipeline.EntryAdded += OnEntry;
             pipeline.RecognizingChanged += OnRecognizing;
@@ -210,7 +205,7 @@ public sealed class SessionController : IAsyncDisposable
         }
     }
 
-    private async Task CleanupAsync(SpeechPipeline? pipeline)
+    private async Task CleanupAsync(ISpeechPipeline? pipeline)
     {
         _pipeline = null;
         try
@@ -256,6 +251,7 @@ public sealed class SessionController : IAsyncDisposable
 
     private static string DescribeStartFailure(Exception exception) => exception switch
     {
+        Llm.LlmException llm => llm.Message,
         FileNotFoundException => "Модель Whisper не установлена. Скачайте её в настройках.",
         OutOfMemoryException => "Недостаточно памяти для модели. Выберите модель поменьше.",
         DllNotFoundException => "Не удалось загрузить библиотеку Whisper.",
