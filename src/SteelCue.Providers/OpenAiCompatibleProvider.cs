@@ -64,6 +64,14 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
         }
     }
 
+    public Task WarmUpAsync(LlmConnection connection, CancellationToken cancellationToken)
+    {
+        var endpoint = _isOfficial ? OfficialEndpoint : connection.Endpoint;
+        return endpoint is not null && ProviderSupport.IsSafeEndpoint(endpoint)
+            ? ProviderSupport.WarmUpAsync(endpoint, cancellationToken)
+            : Task.CompletedTask;
+    }
+
     public async IAsyncEnumerable<LlmStreamItem> StreamAsync(
         LlmConnection connection,
         LlmRequest request,

@@ -38,7 +38,18 @@ public sealed class AppServices : IAsyncDisposable
             () => Session.IsRemoteSpeaking,
             BuildHintOptions());
         Hints.AutoEnabled = Settings.Hints.AutoMode;
+
+        Session.RemoteSpeechStarted += WarmUpProvider;
+        Session.StateChanged += state =>
+        {
+            if (state == SessionState.Listening)
+            {
+                WarmUpProvider();
+            }
+        };
     }
+
+    private long _lastWarmUp = long.MinValue / 2;
 
     public SettingsStore SettingsStore { get; }
 
@@ -120,7 +131,38 @@ public sealed class AppServices : IAsyncDisposable
             model,
             llm.MaxOutputTokens,
             TimeSpan.FromSeconds(Math.Clamp(llm.TimeoutSeconds, 5, 300)),
-            new MeetingContext(Settings.Hints.MeetingTopic, Settings.Hints.ReferenceText));
+            new MeetingContext(Settings.Hints.MeetingTopic, Settings.Hints.ReferenceText),
+            llm.ClaudeFastMode);
+    }
+
+    /// <summary>Открывает соединение с провайдером заранее, не чаще раза в 30 секунд.</summary>
+    private void WarmUpProvider()
+    {
+        var now = Environment.TickCount64;
+        var last = Interlocked.Read(ref _lastWarmUp);
+        if (now - last < 30_000 || Interlocked.CompareExchange(ref _lastWarmUp, now, last) != last)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var provider = Providers.Find(Settings.Llm.ProviderId);
+                if (provider is null)
+                {
+                    return;
+                }
+
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await provider.WarmUpAsync(BuildConnection(provider), cts.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is LlmException or System.ComponentModel.Win32Exception)
+            {
+                // Провайдер не настроен: ошибку покажет сам запрос подсказки.
+            }
+        });
     }
 
     private HintOptions BuildHintOptions() => new()

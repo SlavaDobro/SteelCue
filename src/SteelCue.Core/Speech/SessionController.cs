@@ -63,6 +63,8 @@ public sealed class SessionController : IAsyncDisposable
 
     public event Action<string>? SessionError;
 
+    public event Action? RemoteSpeechStarted;
+
     public SessionState State => _state;
 
     public bool IsRemoteSpeaking => _pipeline?.IsRemoteSpeaking ?? false;
@@ -90,6 +92,7 @@ public sealed class SessionController : IAsyncDisposable
             pipeline.EntryAdded += OnEntry;
             pipeline.RecognizingChanged += OnRecognizing;
             pipeline.TranscriptionFailed += OnSpeechError;
+            pipeline.RemoteSpeechStarted += OnRemoteSpeechStarted;
             _pipeline = pipeline;
 
             await _capture.StartAsync(config.Capture, cts.Token).ConfigureAwait(false);
@@ -228,6 +231,7 @@ public sealed class SessionController : IAsyncDisposable
         pipeline.EntryAdded -= OnEntry;
         pipeline.RecognizingChanged -= OnRecognizing;
         pipeline.TranscriptionFailed -= OnSpeechError;
+        pipeline.RemoteSpeechStarted -= OnRemoteSpeechStarted;
         await pipeline.DisposeAsync().ConfigureAwait(false);
         RecognizingChanged?.Invoke(false);
     }
@@ -241,6 +245,8 @@ public sealed class SessionController : IAsyncDisposable
     private void OnRecognizing(bool value) => RecognizingChanged?.Invoke(value);
 
     private void OnSpeechError(string message) => SpeechError?.Invoke(message);
+
+    private void OnRemoteSpeechStarted() => RemoteSpeechStarted?.Invoke();
 
     private void SetState(SessionState state)
     {

@@ -60,7 +60,8 @@ public sealed record LlmRequest(
     string? StableContext,
     string UserPrompt,
     int MaxOutputTokens,
-    TimeSpan IdleTimeout);
+    TimeSpan IdleTimeout,
+    bool PreferFast = false);
 
 public enum LlmFinishReason
 {
@@ -91,6 +92,12 @@ public interface ILlmProvider
     string? SuggestedModel { get; }
 
     Task<IReadOnlyList<LlmModelInfo>> ListModelsAsync(LlmConnection connection, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Заранее открывает соединение (TCP и TLS), пока собеседник ещё говорит,
+    /// чтобы первый токен ответа пришёл быстрее. Данные не передаются.
+    /// </summary>
+    Task WarmUpAsync(LlmConnection connection, CancellationToken cancellationToken) => Task.CompletedTask;
 
     IAsyncEnumerable<LlmStreamItem> StreamAsync(
         LlmConnection connection,

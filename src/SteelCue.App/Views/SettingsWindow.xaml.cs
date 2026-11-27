@@ -39,15 +39,6 @@ public partial class SettingsWindow : Window
     /// <summary>Вкладка «Окно» меняет параметры оверлея сразу.</summary>
     public MainViewModel Overlay { get; }
 
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        if (_services.Settings.Overlay.ExcludeFromCapture)
-        {
-            CaptureExclusion.Apply(new WindowInteropHelper(this).Handle, true);
-        }
-    }
-
     private void OnSaved(AppSettings settings, IReadOnlyList<HotkeyRow> rows)
     {
         _services.ReplaceSettings(settings);

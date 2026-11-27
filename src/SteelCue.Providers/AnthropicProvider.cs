@@ -41,13 +41,63 @@ public sealed class AnthropicProvider : ILlmProvider
         }
     }
 
+    public Task WarmUpAsync(LlmConnection connection, CancellationToken cancellationToken) =>
+        ProviderSupport.WarmUpAsync(new Uri(ResolveBaseUrl(connection)), cancellationToken);
+
     public async IAsyncEnumerable<LlmStreamItem> StreamAsync(
         LlmConnection connection,
         LlmRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        var fast = request.PreferFast && SupportsFastMode(request.Model);
+        while (true)
+        {
+            var produced = false;
+            var retryStandard = false;
+            var enumerator = StreamOnceAsync(connection, request, fast, cancellationToken).GetAsyncEnumerator(cancellationToken);
+            await using (enumerator.ConfigureAwait(false))
+            {
+                while (true)
+                {
+                    bool hasNext;
+                    try
+                    {
+                        hasNext = await enumerator.MoveNextAsync().ConfigureAwait(false);
+                    }
+                    catch (LlmException ex) when (fast && !produced && ex.Kind == LlmErrorKind.RateLimited)
+                    {
+                        // У быстрого режима свой лимит: при его исчерпании отвечаем на обычной скорости.
+                        retryStandard = true;
+                        break;
+                    }
+
+                    if (!hasNext)
+                    {
+                        break;
+                    }
+
+                    produced = true;
+                    yield return enumerator.Current;
+                }
+            }
+
+            if (!retryStandard)
+            {
+                yield break;
+            }
+
+            fast = false;
+        }
+    }
+
+    private async IAsyncEnumerable<LlmStreamItem> StreamOnceAsync(
+        LlmConnection connection,
+        LlmRequest request,
+        bool fast,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
         var client = CreateClient(connection, request.IdleTimeout);
-        var parameters = BuildParameters(request);
+        var parameters = BuildParameters(request, fast);
 
         using var watchdog = new StreamWatchdog(request.IdleTimeout, cancellationToken);
         var finish = LlmFinishReason.Completed;
@@ -111,7 +161,7 @@ public sealed class AnthropicProvider : ILlmProvider
         yield return LlmStreamItem.Done(finish);
     }
 
-    internal static MessageCreateParams BuildParameters(LlmRequest request)
+    internal static MessageCreateParams BuildParameters(LlmRequest request, bool fast = false)
     {
         var content = new List<BetaContentBlockParam>();
         if (!string.IsNullOrEmpty(request.StableContext))
@@ -150,8 +200,18 @@ public sealed class AnthropicProvider : ILlmProvider
             };
         }
 
+        if (fast)
+        {
+            parameters = parameters with { Speed = Speed.Fast };
+        }
+
         return parameters;
     }
+
+    internal static bool SupportsFastMode(string model) =>
+        model.StartsWith("claude-opus-5-5", StringComparison.OrdinalIgnoreCase)
+        || model.StartsWith("claude-fable-5-2", StringComparison.OrdinalIgnoreCase)
+        || model.StartsWith("claude-mythos-5-2", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Адрес задаётся явно: иначе SDK возьмёт ANTHROPIC_BASE_URL из окружения,

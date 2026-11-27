@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
+using SteelCue.App.Interop;
 using SteelCue.App.Services;
 using SteelCue.App.ViewModels;
 using SteelCue.App.Views;
@@ -14,6 +15,7 @@ public partial class App : Application
 {
     private Mutex? _singleInstance;
     private AppServices? _services;
+    private CaptureExclusionManager? _exclusion;
     private ResourceDictionary? _palette;
     private bool _shuttingDown;
 
@@ -93,13 +95,16 @@ public partial class App : Application
         ApplyTheme(_services.Settings.Overlay.Theme);
 
         var viewModel = new MainViewModel(_services, Dispatcher);
-        var overlay = new OverlayWindow(_services, viewModel);
+        // Хук ставится до создания окон, чтобы исключение действовало с первого кадра.
+        _exclusion = new CaptureExclusionManager();
+        var overlay = new OverlayWindow(_services, viewModel, _exclusion);
         MainWindow = overlay;
         overlay.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _exclusion?.Dispose();
         if (_singleInstance is not null)
         {
             try

@@ -28,7 +28,8 @@ public sealed record HintRuntime(
     string Model,
     int MaxOutputTokens,
     TimeSpan IdleTimeout,
-    MeetingContext Meeting);
+    MeetingContext Meeting,
+    bool PreferFast = false);
 
 public sealed record HintStarted(long RunId, HintTrigger Trigger, string Question);
 
@@ -41,7 +42,10 @@ public sealed record HintOptions
     public TimeSpan TurnMergeGap { get; init; } = TimeSpan.FromSeconds(4);
 
     /// <summary>Сколько ждать продолжения после конца реплики в автоматическом режиме.</summary>
-    public TimeSpan AutoSettleDelay { get; init; } = TimeSpan.FromSeconds(1.2);
+    public TimeSpan AutoSettleDelay { get; init; } = TimeSpan.FromSeconds(0.5);
+
+    /// <summary>Реплика закончилась знаком вопроса: ждём продолжения совсем недолго.</summary>
+    public TimeSpan QuestionMarkDelay { get; init; } = TimeSpan.FromMilliseconds(150);
 
     public TimeSpan DefaultRateLimitPause { get; init; } = TimeSpan.FromSeconds(30);
 }
@@ -157,7 +161,10 @@ public sealed class HintOrchestrator : IAsyncDisposable
                 options = _options;
             }
 
-            _settleTimer.Change(options.AutoSettleDelay, Timeout.InfiniteTimeSpan);
+            var delay = entry.Text.TrimEnd().EndsWith('?') && options.QuestionMarkDelay < options.AutoSettleDelay
+                ? options.QuestionMarkDelay
+                : options.AutoSettleDelay;
+            _settleTimer.Change(delay, Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -345,7 +352,8 @@ public sealed class HintOrchestrator : IAsyncDisposable
                 prompt.StableContext,
                 prompt.UserPrompt,
                 runtime.MaxOutputTokens,
-                runtime.IdleTimeout);
+                runtime.IdleTimeout,
+                runtime.PreferFast);
 
             Started?.Invoke(new HintStarted(runId, pending.Trigger, pending.Turn.Text));
             started = true;

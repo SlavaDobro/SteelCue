@@ -111,6 +111,11 @@
                                 <TextBox Text="{Binding TimeoutSeconds}" />
                             </StackPanel>
                         </Grid>
+
+                        <CheckBox Margin="0,16,0,0" AutomationProperties.AutomationId="ClaudeFastMode"
+                                  Content="Быстрый режим Claude" IsChecked="{Binding ClaudeFastMode}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Ответ пишется до 2,5 раза быстрее, но стоит вдвое дороже. Работает с claude-opus-5-5 и claude-fable-5-2; при исчерпании лимита быстрого режима ответ придёт на обычной скорости." />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

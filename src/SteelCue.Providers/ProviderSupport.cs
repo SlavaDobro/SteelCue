@@ -12,6 +12,7 @@ internal static class ProviderSupport
     {
         ConnectTimeout = TimeSpan.FromSeconds(15),
         PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+        PooledConnectionIdleTimeout = TimeSpan.FromMinutes(5),
     })
     {
         Timeout = Timeout.InfiniteTimeSpan,
@@ -42,6 +43,22 @@ internal static class ProviderSupport
         _ => new LlmException(LlmErrorKind.Unknown,
             $"{providerName}: неожиданный ответ (HTTP {status}).", statusCode: status),
     };
+
+    /// <summary>HEAD-запрос без ключа и данных: только устанавливает соединение в общем пуле.</summary>
+    public static async Task WarmUpAsync(Uri endpoint, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Head, new Uri(endpoint.GetLeftPart(UriPartial.Authority)));
+            using var response = await Http
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
+        {
+            // Прогрев необязателен: при ошибке соединение откроется при запросе.
+        }
+    }
 
     public static LlmException Network(string providerName) =>
         new(LlmErrorKind.Network, $"Нет связи с {providerName}. Проверьте интернет или адрес сервера.");

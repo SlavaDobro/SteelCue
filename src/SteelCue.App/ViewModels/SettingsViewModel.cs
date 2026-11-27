@@ -66,6 +66,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _customEndpoint = _draft.Llm.CustomEndpoint ?? string.Empty;
         _maxOutputTokens = _draft.Llm.MaxOutputTokens;
         _timeoutSeconds = _draft.Llm.TimeoutSeconds;
+        _claudeFastMode = _draft.Llm.ClaudeFastMode;
         _autoMode = _draft.Hints.AutoMode;
         _meetingTopic = _draft.Hints.MeetingTopic ?? string.Empty;
         _referenceText = _draft.Hints.ReferenceText ?? string.Empty;
@@ -188,6 +189,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private int _timeoutSeconds;
+
+    [ObservableProperty]
+    private bool _claudeFastMode;
 
     [ObservableProperty]
     private bool _autoMode;
@@ -392,6 +396,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _draft.Llm.CustomEndpoint = string.IsNullOrWhiteSpace(CustomEndpoint) ? null : CustomEndpoint.Trim();
         _draft.Llm.MaxOutputTokens = Math.Clamp(MaxOutputTokens, 128, 16_000);
         _draft.Llm.TimeoutSeconds = Math.Clamp(TimeoutSeconds, 5, 300);
+        _draft.Llm.ClaudeFastMode = ClaudeFastMode;
 
         _draft.Hints.AutoMode = AutoMode;
         _draft.Hints.MeetingTopic = string.IsNullOrWhiteSpace(MeetingTopic) ? null : MeetingTopic.Trim();

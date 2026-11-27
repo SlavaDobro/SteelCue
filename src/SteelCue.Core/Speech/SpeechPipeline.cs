@@ -72,6 +72,9 @@ public sealed class SpeechPipeline : IAsyncDisposable
 
     public event Action<string>? TranscriptionFailed;
 
+    /// <summary>Собеседник начал говорить. Удобный момент, чтобы подготовить соединение с ИИ.</summary>
+    public event Action? RemoteSpeechStarted;
+
     /// <summary>Собеседник говорит прямо сейчас (реплика ещё не закончена).</summary>
     public bool IsRemoteSpeaking => Volatile.Read(ref _remoteSpeaking) == 1;
 
@@ -184,7 +187,11 @@ public sealed class SpeechPipeline : IAsyncDisposable
 
     private void UpdateSpeaking()
     {
-        Volatile.Write(ref _remoteSpeaking, _sources[AudioSourceKind.System].Segmenter.IsSpeechActive ? 1 : 0);
+        var now = _sources[AudioSourceKind.System].Segmenter.IsSpeechActive ? 1 : 0;
+        if (Interlocked.Exchange(ref _remoteSpeaking, now) == 0 && now == 1)
+        {
+            RemoteSpeechStarted?.Invoke();
+        }
     }
 
     private void Enqueue(AudioSourceKind source, SourceState state, SpeechSegment segment)

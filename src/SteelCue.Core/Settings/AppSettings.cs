@@ -46,7 +46,7 @@ public sealed class SpeechSettings
 
     public ComputePreference Compute { get; set; } = ComputePreference.Auto;
 
-    public int EndSilenceMs { get; set; } = 700;
+    public int EndSilenceMs { get; set; } = 600;
 
     public bool ShowInterim { get; set; } = true;
 }
@@ -63,11 +63,14 @@ public sealed class LlmSettings
     public int MaxOutputTokens { get; set; } = 2000;
 
     public int TimeoutSeconds { get; set; } = 45;
+
+    /// <summary>Быстрый режим Claude (speed: fast): ответ генерируется быстрее, но стоит вдвое дороже.</summary>
+    public bool ClaudeFastMode { get; set; }
 }
 
 public sealed class HintSettings
 {
-    public bool AutoMode { get; set; }
+    public bool AutoMode { get; set; } = true;
 
     public string? MeetingTopic { get; set; }
 
@@ -79,7 +82,7 @@ public sealed class HintSettings
 
     public double TurnMergeSeconds { get; set; } = 4;
 
-    public double AutoSettleSeconds { get; set; } = 1.2;
+    public double AutoSettleSeconds { get; set; } = 0.5;
 }
 
 public enum AppTheme
@@ -104,8 +107,8 @@ public sealed class OverlaySettings
 
     public AppTheme Theme { get; set; } = AppTheme.Dark;
 
-    /// <summary>Выключено по умолчанию: пользователь включает исключение из захвата сам.</summary>
-    public bool ExcludeFromCapture { get; set; }
+    /// <summary>Окна SteelCue по умолчанию исключены из захвата экрана.</summary>
+    public bool ExcludeFromCapture { get; set; } = true;
 }
 
 public sealed class HotkeySettings

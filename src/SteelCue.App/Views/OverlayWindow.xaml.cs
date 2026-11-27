@@ -12,16 +12,18 @@ public partial class OverlayWindow : Window
 {
     private readonly AppServices _services;
     private readonly MainViewModel _viewModel;
+    private readonly CaptureExclusionManager _exclusion;
     private OverlayChrome? _chrome;
     private GlobalHotkeys? _hotkeys;
     private SettingsWindow? _settingsWindow;
     private bool _closing;
 
-    public OverlayWindow(AppServices services, MainViewModel viewModel)
+    public OverlayWindow(AppServices services, MainViewModel viewModel, CaptureExclusionManager exclusion)
     {
         InitializeComponent();
         _services = services;
         _viewModel = viewModel;
+        _exclusion = exclusion;
         DataContext = viewModel;
 
         var overlay = services.Settings.Overlay;
@@ -82,13 +84,8 @@ public partial class OverlayWindow : Window
     public void ApplyExclusion()
     {
         var exclude = _services.Settings.Overlay.ExcludeFromCapture;
-        var result = CaptureExclusion.Apply(new WindowInteropHelper(this).Handle, exclude);
+        var result = _exclusion.SetEnabled(exclude, new WindowInteropHelper(this).Handle);
         _viewModel.SetExclusionResult(result);
-
-        if (_settingsWindow is not null)
-        {
-            CaptureExclusion.Apply(new WindowInteropHelper(_settingsWindow).Handle, exclude);
-        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -118,10 +115,8 @@ public partial class OverlayWindow : Window
         _hotkeys.Pressed += OnHotkey;
         ApplyHotkeys();
 
-        if (_services.Settings.Overlay.ExcludeFromCapture)
-        {
-            ApplyExclusion();
-        }
+        // Вызывается до первого показа окна: оно не попадёт в захват ни на кадр.
+        ApplyExclusion();
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -193,6 +188,7 @@ public partial class OverlayWindow : Window
         }
 
         _settingsWindow = new SettingsWindow(_services, this, _viewModel);
+        _exclusion.Ensure(new WindowInteropHelper(_settingsWindow).EnsureHandle());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();

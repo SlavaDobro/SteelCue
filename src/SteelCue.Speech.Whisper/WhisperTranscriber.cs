@@ -16,9 +16,7 @@ public sealed record WhisperEngineOptions(
 /// <summary>Локальное распознавание через whisper.cpp. Звук не покидает компьютер.</summary>
 public sealed class WhisperTranscriber : ITranscriber
 {
-    private const float MinDetectionConfidence = 0.6f;
     private const int MinSamplesForDetection = 16_000;
-    private static readonly string[] CandidateLanguages = ["ru", "en"];
     private static readonly object RuntimeGate = new();
     private static bool _runtimeConfigured;
 
@@ -80,16 +78,34 @@ public sealed class WhisperTranscriber : ITranscriber
         try
         {
             EnsureProcessor(request.Prompt);
-            var language = ResolveLanguage(request);
-            _processor!.ChangeLanguage(language);
 
-            var builder = new StringBuilder();
-            await foreach (var segment in _processor.ProcessAsync(request.Samples, cancellationToken).ConfigureAwait(false))
+            // Язык определяется в том же проходе, что и распознавание: отдельное
+            // определение стоило бы ещё одного прогона энкодера (~40 % времени).
+            var detect = _languageMode == RecognitionLanguage.Auto
+                         && !request.IsInterim
+                         && request.Samples.Length >= MinSamplesForDetection;
+            var language = _languageMode switch
             {
-                builder.Append(segment.Text);
-            }
+                RecognitionLanguage.Russian => "ru",
+                RecognitionLanguage.English => "en",
+                _ => detect ? "auto" : _lastLanguage,
+            };
 
-            var text = builder.ToString().Trim();
+            var (text, detected) = await RunAsync(request.Samples, language, cancellationToken).ConfigureAwait(false);
+            if (detect)
+            {
+                if (detected is "ru" or "en")
+                {
+                    _lastLanguage = detected;
+                }
+                else if (text.Length > 0)
+                {
+                    // Whisper выбрал третий язык: распознаём заново как русский или английский.
+                    (text, _) = await RunAsync(request.Samples, _lastLanguage, cancellationToken).ConfigureAwait(false);
+                }
+
+                language = _lastLanguage;
+            }
 
             // Whisper иногда повторяет подсказку на тишине.
             if (_prompt is not null
@@ -176,28 +192,20 @@ public sealed class WhisperTranscriber : ITranscriber
         _prompt = prompt;
     }
 
-    private string ResolveLanguage(TranscriptionRequest request)
+    private async Task<(string Text, string? Language)> RunAsync(
+        float[] samples,
+        string language,
+        CancellationToken cancellationToken)
     {
-        switch (_languageMode)
+        _processor!.ChangeLanguage(language);
+        var builder = new StringBuilder();
+        string? detected = null;
+        await foreach (var segment in _processor.ProcessAsync(samples, cancellationToken).ConfigureAwait(false))
         {
-            case RecognitionLanguage.Russian:
-                return "ru";
-            case RecognitionLanguage.English:
-                return "en";
+            builder.Append(segment.Text);
+            detected ??= segment.Language;
         }
 
-        // Для промежуточных результатов экономим время и берём последний язык.
-        if (request.IsInterim || request.Samples.Length < MinSamplesForDetection)
-        {
-            return _lastLanguage;
-        }
-
-        var (language, probability) = _processor!.DetectLanguageWithProbability(request.Samples, CandidateLanguages);
-        if (language is "ru" or "en" && probability >= MinDetectionConfidence)
-        {
-            _lastLanguage = language;
-        }
-
-        return _lastLanguage;
+        return (builder.ToString().Trim(), detected);
     }
 }
