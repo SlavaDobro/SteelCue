@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SteelCue.App/SteelCue.App.csproj" />
+    <Project Path="src/SteelCue.Audio/SteelCue.Audio.csproj" />
+    <Project Path="src/SteelCue.Core/SteelCue.Core.csproj" />
+    <Project Path="src/SteelCue.Providers/SteelCue.Providers.csproj" />
+    <Project Path="src/SteelCue.Speech.Whisper/SteelCue.Speech.Whisper.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SteelCue.Tests/SteelCue.Tests.csproj" />
+    <Project Path="tests/SteelCue.TestServer/SteelCue.TestServer.csproj" />
+  </Folder>
+</Solution>

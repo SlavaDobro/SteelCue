@@ -1,0 +1,240 @@
+<Window x:Class="SteelCue.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Настройки SteelCue"
+        AutomationProperties.AutomationId="SettingsWindow"
+        Width="680" Height="680" MinWidth="560" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource CueBg}"
+        Foreground="{DynamicResource CueText}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TabControl Margin="12,10,12,0">
+            <TabItem Header="Звук">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4,4,14,14">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Устройство вывода (наушники или колонки)" />
+                        <ComboBox AutomationProperties.AutomationId="OutputDevice" ItemsSource="{Binding OutputDevices}" SelectedItem="{Binding SelectedOutput}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Выберите то устройство, через которое слышите собеседника. Аудио на диск не сохраняется." />
+
+                        <CheckBox Margin="0,16,0,0" AutomationProperties.AutomationId="MicEnabled" Content="Распознавать и мой микрофон" IsChecked="{Binding MicEnabled}" />
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Микрофон" />
+                        <ComboBox ItemsSource="{Binding InputDevices}" SelectedItem="{Binding SelectedInput}" IsEnabled="{Binding MicEnabled}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="С колонками лучше использовать наушники: повторы голоса собеседника отфильтровываются, но не всегда." />
+
+                        <Button Margin="0,14,0,0" HorizontalAlignment="Left" Content="Обновить список устройств" Command="{Binding RefreshDevicesCommand}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Распознавание">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4,4,14,14">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Модель Whisper" />
+                        <ComboBox AutomationProperties.AutomationId="WhisperModel" ItemsSource="{Binding WhisperModels}" SelectedItem="{Binding SelectedWhisperModel}" />
+                        <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="ModelStatus" Text="{Binding ModelStatus}" />
+                        <ProgressBar Margin="0,6,0,0" Height="4" Maximum="100" Value="{Binding DownloadProgress, Mode=OneWay}"
+                                     Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
+                        <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+                            <Button AutomationProperties.AutomationId="DownloadModel" Content="Скачать модель" IsEnabled="{Binding CanDownloadModel}" Command="{Binding DownloadModelCommand}" />
+                            <Button Margin="8,0,0,0" Content="Прервать" Command="{Binding StopDownloadCommand}"
+                                    Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Язык" />
+                        <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding SelectedLanguage}" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Вычисления" />
+                        <ComboBox ItemsSource="{Binding ComputeOptions}" SelectedItem="{Binding SelectedCompute}" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{Binding EndSilenceMs, StringFormat='Пауза конца реплики: {0} мс'}" />
+                        <Slider Minimum="300" Maximum="2000" TickFrequency="50" IsSnapToTickEnabled="True" Value="{Binding EndSilenceMs}" />
+
+                        <CheckBox Margin="0,12,0,0" Content="Показывать промежуточную расшифровку" IsChecked="{Binding ShowInterim}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Модели ИИ">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4,4,14,14">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Провайдер" />
+                        <ComboBox AutomationProperties.AutomationId="Provider" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" />
+
+                        <StackPanel Visibility="{Binding IsCustomProvider, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Адрес сервера (Base URL)" />
+                            <TextBox AutomationProperties.AutomationId="CustomEndpoint" Text="{Binding CustomEndpoint, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Например http://localhost:11434/v1. HTTP разрешён только для этого компьютера и локальной сети." />
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="API-ключ" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <PasswordBox x:Name="KeyBox" AutomationProperties.AutomationId="ApiKey" />
+                            <Button Grid.Column="1" Margin="8,0,0,0" Content="Сохранить ключ" Click="OnSaveKey" />
+                            <Button Grid.Column="2" Margin="8,0,0,0" Content="Удалить" Command="{Binding DeleteKeyCommand}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="KeyStatus" Text="{Binding KeyStatus}" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Модель" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox AutomationProperties.AutomationId="LlmModel" IsEditable="True" ItemsSource="{Binding AvailableModels}"
+                                      Text="{Binding SelectedModel, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Column="1" Margin="8,0,0,0" AutomationProperties.AutomationId="LoadModels" Content="Проверить и загрузить список" Command="{Binding LoadModelsCommand}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="ModelsStatus" Text="{Binding ModelsStatus}" />
+
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Лимит токенов ответа" />
+                                <TextBox Text="{Binding MaxOutputTokens}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Тайм-аут ожидания, с" />
+                                <TextBox Text="{Binding TimeoutSeconds}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Подсказки">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4,4,14,14">
+                        <CheckBox Margin="0,10,0,0" Content="Автоматически подсказывать после законченного вопроса" IsChecked="{Binding AutoMode}" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Тема встречи" />
+                        <TextBox AutomationProperties.AutomationId="MeetingTopic" MaxLength="300" Text="{Binding MeetingTopic, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Справочный текст" />
+                        <TextBox AutomationProperties.AutomationId="ReferenceText" Height="150" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                 MaxLength="60000" Text="{Binding ReferenceText, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding ReferenceCounter}" />
+
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Реплик в контексте" />
+                                <TextBox Text="{Binding ContextEntries}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Символов в контексте" />
+                                <TextBox Text="{Binding ContextChars}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Объединять реплики при паузе до, с" />
+                                <TextBox Text="{Binding TurnMergeSeconds}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="2">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Ждать продолжения вопроса, с" />
+                                <TextBox Text="{Binding AutoSettleSeconds}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Окно">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4,4,14,14" DataContext="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=Overlay}">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{Binding WindowOpacity, StringFormat='Непрозрачность: {0:P0}'}" />
+                        <Slider Minimum="0.35" Maximum="1" Value="{Binding WindowOpacity}" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="{Binding FontSizeValue, StringFormat='Размер шрифта: {0:N0}'}" />
+                        <Slider Minimum="10" Maximum="28" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding FontSizeValue}" />
+
+                        <CheckBox Margin="0,14,0,0" Content="Тёмная тема" IsChecked="{Binding IsDarkTheme}" />
+
+                        <CheckBox Margin="0,22,0,0" AutomationProperties.AutomationId="ExcludeCheck" FontWeight="SemiBold"
+                                  Content="Исключить окна SteelCue из захвата экрана" IsChecked="{Binding ExcludeFromCapture}" />
+                        <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="ExclusionStatus" Text="{Binding ExclusionStatus}" Foreground="{DynamicResource CueAccent}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Используется документированный API Windows (SetWindowDisplayAffinity). Это не гарантия невидимости: результат зависит от способа захвата, а экран можно снять и камерой. Перед показом проверьте в своей программе." />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Клавиши">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4,10,14,14">
+                        <TextBlock Style="{StaticResource Hint}" Text="Щёлкните поле и нажмите сочетание. Delete или Backspace без модификаторов очищает поле." />
+                        <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding Hotkeys}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="220" />
+                                            <ColumnDefinition Width="190" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock VerticalAlignment="Center" Text="{Binding Label}" />
+                                        <TextBox Grid.Column="1" IsReadOnly="True" IsReadOnlyCaretVisible="False" Text="{Binding Gesture, Mode=OneWay}"
+                                                 Tag="{Binding}" GotKeyboardFocus="OnHotkeyFocus" LostKeyboardFocus="OnHotkeyBlur" PreviewKeyDown="OnHotkeyKeyDown" />
+                                        <TextBlock Grid.Column="2" Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12"
+                                                   Foreground="{DynamicResource CueDanger}" Text="{Binding Problem}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Данные">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4,10,14,14">
+                        <TextBlock FontWeight="SemiBold" Text="Что происходит с данными" />
+                        <TextBlock Style="{StaticResource Hint}" Text="• Звук обрабатывается локально и на диск не записывается." />
+                        <TextBlock Style="{StaticResource Hint}" Text="• Расшифровка хранится только в памяти и исчезает при закрытии программы." />
+                        <TextBlock Style="{StaticResource Hint}" Text="• При запросе подсказки текст разговора, тема и справка отправляются выбранному провайдеру ИИ." />
+                        <TextBlock Style="{StaticResource Hint}" Text="• API-ключи лежат в Windows Credential Manager, а не в файлах настроек." />
+                        <TextBlock Style="{StaticResource Hint}" Text="• Журнал содержит только технические события, без ключей, аудио и текста разговоров." />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0" Text="Если вы расшифровываете чужую речь, соблюдайте законы своей страны и правила встречи. Обычно собеседников нужно предупредить." />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Папка журналов" />
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding LogsPath}" />
+                        <Button Margin="0,8,0,0" HorizontalAlignment="Left" Content="Открыть папку" Command="{Binding OpenLogsCommand}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <Grid Grid.Row="1" Margin="16,10,16,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource CueMuted}"
+                       AutomationProperties.AutomationId="SaveStatus" Text="{Binding SaveStatus}" />
+            <Button Grid.Column="1" Margin="12,0,0,0" MinWidth="100" Style="{DynamicResource AccentButtonStyle}"
+                    AutomationProperties.AutomationId="SaveSettings" Content="Сохранить" Command="{Binding SaveCommand}" />
+            <Button Grid.Column="2" Margin="8,0,0,0" MinWidth="90" AutomationProperties.AutomationId="CloseSettings" Content="Закрыть" Command="{Binding CloseCommand}" />
+        </Grid>
+    </Grid>
+</Window>

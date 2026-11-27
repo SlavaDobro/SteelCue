@@ -1,0 +1,17 @@
+bin/
+obj/
+artifacts/
+dist/
+.vs/
+*.user
+*.suo
+*.log
+
+# Никогда не коммитить модели, аудио и секреты
+*.bin
+*.wav
+*.pcm
+.env
+.env.*
+secrets.json
+settings.json

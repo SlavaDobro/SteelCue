@@ -1,0 +1,150 @@
+using SteelCue.App.Interop;
+using SteelCue.Audio;
+using SteelCue.Core.Audio;
+using SteelCue.Core.Conversation;
+using SteelCue.Core.Hints;
+using SteelCue.Core.Llm;
+using SteelCue.Core.Settings;
+using SteelCue.Core.Speech;
+using SteelCue.Providers;
+
+namespace SteelCue.App.Services;
+
+/// <summary>Точка сборки приложения.</summary>
+public sealed class AppServices : IAsyncDisposable
+{
+    private const int MaxPromptChars = 180;
+
+    public AppServices()
+    {
+        SettingsStore = new SettingsStore();
+        Settings = SettingsStore.Load();
+        Secrets = new CredentialStore();
+        Providers = ProviderCatalog.CreateDefault();
+        Devices = new AudioDeviceCatalog();
+        Conversation = new ConversationStore(Settings.Hints.ContextEntries, Settings.Hints.ContextChars);
+        Transcribers = new TranscriberHost(() => Settings.Speech);
+
+        Session = new SessionController(
+            new WasapiAudioCapture(),
+            async ct => await Transcribers.GetAsync(ct).ConfigureAwait(false),
+            Conversation,
+            BuildWhisperPrompt,
+            BuildSessionConfig);
+
+        Hints = new HintOrchestrator(
+            Conversation,
+            BuildHintRuntime,
+            () => Session.IsRemoteSpeaking,
+            BuildHintOptions());
+        Hints.AutoEnabled = Settings.Hints.AutoMode;
+    }
+
+    public SettingsStore SettingsStore { get; }
+
+    public AppSettings Settings { get; private set; }
+
+    public ISecretStore Secrets { get; }
+
+    public LlmProviderRegistry Providers { get; }
+
+    public IAudioDeviceCatalog Devices { get; }
+
+    public ConversationStore Conversation { get; }
+
+    public TranscriberHost Transcribers { get; }
+
+    public SessionController Session { get; }
+
+    public HintOrchestrator Hints { get; }
+
+    public static string SecretName(string providerId) => $"api-key/{providerId}";
+
+    public void ReplaceSettings(AppSettings settings)
+    {
+        Settings = settings;
+        SettingsStore.Save(settings);
+        Conversation.Configure(settings.Hints.ContextEntries, settings.Hints.ContextChars);
+        Hints.Configure(BuildHintOptions());
+        Hints.AutoEnabled = settings.Hints.AutoMode;
+        Hints.ResetProviderBlocks();
+    }
+
+    public void SaveSettings() => SettingsStore.Save(Settings);
+
+    public LlmConnection BuildConnection(ILlmProvider provider, string? endpointOverride = null, string? keyOverride = null)
+    {
+        var key = keyOverride ?? Secrets.Get(SecretName(provider.Id));
+        Uri? endpoint = null;
+
+        if (provider.Traits.RequiresEndpoint)
+        {
+            var text = endpointOverride ?? Settings.Llm.CustomEndpoint;
+            if (string.IsNullOrWhiteSpace(text)
+                || !Uri.TryCreate(text.Trim(), UriKind.Absolute, out endpoint))
+            {
+                throw new LlmException(LlmErrorKind.NotConfigured, "Укажите корректный адрес OpenAI-совместимого сервера.");
+            }
+        }
+
+        return new LlmConnection(key, endpoint);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Hints.DisposeAsync().ConfigureAwait(false);
+        await Session.DisposeAsync().ConfigureAwait(false);
+        await Transcribers.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private HintRuntime BuildHintRuntime()
+    {
+        var llm = Settings.Llm;
+        var provider = Providers.Find(llm.ProviderId)
+                       ?? throw new LlmException(LlmErrorKind.NotConfigured, "Выберите провайдера в настройках.");
+
+        var model = llm.Models.GetValueOrDefault(provider.Id);
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            model = provider.SuggestedModel;
+        }
+
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            throw new LlmException(LlmErrorKind.NotConfigured, "Выберите модель в настройках.");
+        }
+
+        return new HintRuntime(
+            provider,
+            BuildConnection(provider),
+            model,
+            llm.MaxOutputTokens,
+            TimeSpan.FromSeconds(Math.Clamp(llm.TimeoutSeconds, 5, 300)),
+            new MeetingContext(Settings.Hints.MeetingTopic, Settings.Hints.ReferenceText));
+    }
+
+    private HintOptions BuildHintOptions() => new()
+    {
+        TurnMergeGap = TimeSpan.FromSeconds(Math.Clamp(Settings.Hints.TurnMergeSeconds, 0.5, 30)),
+        AutoSettleDelay = TimeSpan.FromSeconds(Math.Clamp(Settings.Hints.AutoSettleSeconds, 0.2, 10)),
+    };
+
+    private SessionConfig BuildSessionConfig()
+    {
+        var audio = Settings.Audio;
+        return new SessionConfig(
+            new CaptureOptions(audio.OutputDeviceId, audio.MicrophoneEnabled, audio.MicrophoneDeviceId),
+            new SegmenterOptions { EndSilenceMs = Math.Clamp(Settings.Speech.EndSilenceMs, 200, 3000) });
+    }
+
+    private string? BuildWhisperPrompt()
+    {
+        var topic = Settings.Hints.MeetingTopic?.Trim();
+        if (string.IsNullOrEmpty(topic))
+        {
+            return null;
+        }
+
+        return topic.Length <= MaxPromptChars ? topic : topic[..MaxPromptChars];
+    }
+}

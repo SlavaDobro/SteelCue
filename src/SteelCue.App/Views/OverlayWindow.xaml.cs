@@ -1,0 +1,210 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Interop;
+using SteelCue.App.Interop;
+using SteelCue.App.Services;
+using SteelCue.App.ViewModels;
+using SteelCue.Core.Settings;
+
+namespace SteelCue.App.Views;
+
+public partial class OverlayWindow : Window
+{
+    private readonly AppServices _services;
+    private readonly MainViewModel _viewModel;
+    private OverlayChrome? _chrome;
+    private GlobalHotkeys? _hotkeys;
+    private SettingsWindow? _settingsWindow;
+    private bool _closing;
+
+    public OverlayWindow(AppServices services, MainViewModel viewModel)
+    {
+        InitializeComponent();
+        _services = services;
+        _viewModel = viewModel;
+        DataContext = viewModel;
+
+        var overlay = services.Settings.Overlay;
+        Width = Math.Max(MinWidth, overlay.Width);
+        Height = Math.Max(MinHeight, overlay.Height);
+        if (overlay.Left is { } left && overlay.Top is { } top)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = left;
+            Top = top;
+        }
+        else
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            var area = SystemParameters.WorkArea;
+            Left = area.Right - Width - 24;
+            Top = area.Top + 24;
+        }
+
+        viewModel.TranscriptChanged += () => Dispatcher.InvokeAsync(ScrollTranscriptIfAtEnd);
+        viewModel.SettingsRequested += OpenSettings;
+        viewModel.ExclusionChanged += ApplyExclusion;
+        viewModel.ThemeChanged += () => ((App)Application.Current).ApplyTheme(services.Settings.Overlay.Theme);
+        viewModel.MinimizeRequested += () => WindowState = WindowState.Minimized;
+        viewModel.CloseRequested += () => Close();
+    }
+
+    public IReadOnlyDictionary<HotkeyAction, string> ApplyHotkeys()
+    {
+        if (_hotkeys is null)
+        {
+            return new Dictionary<HotkeyAction, string>();
+        }
+
+        var keys = _services.Settings.Hotkeys;
+        var problems = _hotkeys.Apply(new Dictionary<HotkeyAction, string>
+        {
+            [HotkeyAction.Ask] = keys.Ask,
+            [HotkeyAction.StartStop] = keys.StartStop,
+            [HotkeyAction.Pause] = keys.Pause,
+            [HotkeyAction.Cancel] = keys.Cancel,
+            [HotkeyAction.ClearContext] = keys.ClearContext,
+            [HotkeyAction.ToggleAuto] = keys.ToggleAuto,
+            [HotkeyAction.ToggleOverlay] = keys.ToggleOverlay,
+        });
+
+        if (problems.Count > 0)
+        {
+            _viewModel.ShowPersistentNotice(
+                $"Не назначено горячих клавиш: {problems.Count}. Они заняты или неверны, измените их в настройках.");
+        }
+
+        return problems;
+    }
+
+    public void SuspendHotkeys() => _hotkeys?.UnregisterAll();
+
+    public void ApplyExclusion()
+    {
+        var exclude = _services.Settings.Overlay.ExcludeFromCapture;
+        var result = CaptureExclusion.Apply(new WindowInteropHelper(this).Handle, exclude);
+        _viewModel.SetExclusionResult(result);
+
+        if (_settingsWindow is not null)
+        {
+            CaptureExclusion.Apply(new WindowInteropHelper(_settingsWindow).Handle, exclude);
+        }
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+
+        var source = (HwndSource)PresentationSource.FromVisual(this)!;
+        _chrome = new OverlayChrome(this, source);
+        _chrome.Attach(Header, DragEdges.Move);
+        _chrome.Attach(GripLeft, DragEdges.Left);
+        _chrome.Attach(GripRight, DragEdges.Right);
+        _chrome.Attach(GripTop, DragEdges.Top);
+        _chrome.Attach(GripBottom, DragEdges.Bottom);
+        _chrome.Attach(GripTopLeft, DragEdges.Top | DragEdges.Left);
+        _chrome.Attach(GripTopRight, DragEdges.Top | DragEdges.Right);
+        _chrome.Attach(GripBottomLeft, DragEdges.Bottom | DragEdges.Left);
+        _chrome.Attach(GripBottomRight, DragEdges.Bottom | DragEdges.Right);
+
+        if (!_chrome.IsOnScreen())
+        {
+            var area = SystemParameters.WorkArea;
+            Left = area.Right - Width - 24;
+            Top = area.Top + 24;
+        }
+
+        _hotkeys = new GlobalHotkeys(source);
+        _hotkeys.Pressed += OnHotkey;
+        ApplyHotkeys();
+
+        if (_services.Settings.Overlay.ExcludeFromCapture)
+        {
+            ApplyExclusion();
+        }
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_closing)
+        {
+            return;
+        }
+
+        _closing = true;
+        var overlay = _services.Settings.Overlay;
+        if (WindowState == WindowState.Normal)
+        {
+            overlay.Left = Left;
+            overlay.Top = Top;
+            overlay.Width = ActualWidth;
+            overlay.Height = ActualHeight;
+        }
+
+        _services.SaveSettings();
+        _settingsWindow?.Close();
+        _hotkeys?.Dispose();
+        _hotkeys = null;
+        Hide();
+
+        e.Cancel = true;
+        _ = ExitAfterCloseAsync();
+    }
+
+    private async Task ExitAfterCloseAsync() => await ((App)Application.Current).ExitAsync();
+
+    private void OnHotkey(HotkeyAction action)
+    {
+        if (action == HotkeyAction.ToggleOverlay)
+        {
+            ToggleVisibility();
+            return;
+        }
+
+        _viewModel.HandleHotkey(action);
+    }
+
+    private void ToggleVisibility()
+    {
+        if (IsVisible && WindowState != WindowState.Minimized)
+        {
+            Hide();
+            return;
+        }
+
+        // ShowActivated=False: окно появляется, но фокус остаётся в текущей программе.
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Topmost = false;
+        Topmost = true;
+    }
+
+    private void OpenSettings()
+    {
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.Activate();
+            return;
+        }
+
+        _settingsWindow = new SettingsWindow(_services, this, _viewModel);
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
+    }
+
+    private void ScrollTranscriptIfAtEnd()
+    {
+        var scroll = TranscriptScroll;
+        var atEnd = scroll.VerticalOffset >= scroll.ScrollableHeight - 48;
+        if (atEnd)
+        {
+            scroll.ScrollToEnd();
+        }
+    }
+}
