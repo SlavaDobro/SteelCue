@@ -464,7 +464,7 @@ public sealed class HintOrchestrator : IAsyncDisposable
         {
             switch (exception.Kind)
             {
-                case LlmErrorKind.InvalidKey or LlmErrorKind.Forbidden or LlmErrorKind.NotConfigured or LlmErrorKind.ModelNotFound:
+                case LlmErrorKind.InvalidKey or LlmErrorKind.QuotaExceeded or LlmErrorKind.Forbidden or LlmErrorKind.NotConfigured or LlmErrorKind.ModelNotFound:
                     _authBlocked = true;
                     break;
                 case LlmErrorKind.RateLimited:

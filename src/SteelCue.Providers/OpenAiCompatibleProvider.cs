@@ -22,7 +22,7 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
     ];
 
     private readonly bool _isOfficial;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> _workingEffort = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Effort, bool CompletionTokens)> _working = new();
 
     private OpenAiCompatibleProvider(string id, string displayName, bool isOfficial)
     {
@@ -79,18 +79,19 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
         LlmRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        // Модели поддерживают разные уровни: если сервер отклонил уровень, пробуем следующий
-        // и запоминаем рабочий для этой модели, чтобы не тратить лишний запрос в следующий раз.
-        var candidates = EffortCandidates(request.Reasoning);
+        // Если сервер отклонил параметр, повторяем запрос с другим вариантом и запоминаем рабочий:
+        // • поле длины ответа: новые модели GPT принимают только max_completion_tokens;
+        // • уровень рассуждения: не каждая модель знает каждый уровень.
+        var efforts = EffortCandidates(request.Reasoning);
         var key = $"{connection.Endpoint?.ToString() ?? "openai"}|{request.Model}|{request.Reasoning}";
-        var start = _workingEffort.TryGetValue(key, out var known) ? Math.Max(0, Array.IndexOf(candidates, known)) : 0;
+        var (index, completionTokens) = _working.TryGetValue(key, out var known) ? known : (0, _isOfficial);
 
-        for (var index = start; index < candidates.Length; index++)
+        while (true)
         {
-            var effort = candidates[index];
+            var effort = efforts[index];
             var produced = false;
-            var tryNext = false;
-            var enumerator = StreamOnceAsync(connection, request, effort, cancellationToken).GetAsyncEnumerator(cancellationToken);
+            var retry = false;
+            var enumerator = StreamOnceAsync(connection, request, effort, completionTokens, cancellationToken).GetAsyncEnumerator(cancellationToken);
             await using (enumerator.ConfigureAwait(false))
             {
                 while (true)
@@ -100,11 +101,24 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
                     {
                         hasNext = await enumerator.MoveNextAsync().ConfigureAwait(false);
                     }
-                    catch (LlmException ex) when (!produced && effort is not null
-                                                  && ex.Kind == LlmErrorKind.BadRequest
-                                                  && index < candidates.Length - 1)
+                    catch (LlmException ex) when (!produced && ex.Kind == LlmErrorKind.BadRequest)
                     {
-                        tryNext = true;
+                        if (!completionTokens && string.Equals(ex.Parameter, "max_tokens", StringComparison.OrdinalIgnoreCase))
+                        {
+                            completionTokens = true;
+                            Diag.Info("OpenAI", "Сервер не принял max_tokens, повторяю с max_completion_tokens.");
+                        }
+                        else if (effort is not null && index < efforts.Length - 1)
+                        {
+                            index++;
+                            Diag.Info("OpenAI", $"Модель не приняла уровень рассуждения «{effort}», пробую следующий.");
+                        }
+                        else
+                        {
+                            throw;
+                        }
+
+                        retry = true;
                         break;
                     }
 
@@ -118,13 +132,11 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
                 }
             }
 
-            if (!tryNext)
+            if (!retry)
             {
-                _workingEffort[key] = effort;
+                _working[key] = (index, completionTokens);
                 yield break;
             }
-
-            Diag.Info("OpenAI", $"Модель не приняла уровень рассуждения «{effort}», пробую следующий.");
         }
     }
 
@@ -141,6 +153,7 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
         LlmConnection connection,
         LlmRequest request,
         string? effort,
+        bool completionTokens,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var (credential, options) = BuildClientParts(connection);
@@ -161,7 +174,7 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
         ChatMessage[] messages = [new SystemChatMessage(request.SystemPrompt), new UserChatMessage(userParts)];
 
         var chatOptions = new ChatCompletionOptions();
-        if (_isOfficial)
+        if (completionTokens)
         {
             chatOptions.MaxOutputTokenCount = request.MaxOutputTokens;
         }
@@ -306,7 +319,22 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
                 retryAfter = ProviderSupport.ParseRetryAfter(header);
             }
 
-            return ProviderSupport.FromStatus(result.Status, retryAfter, DisplayName);
+            string? body = null;
+            try
+            {
+                body = raw?.Content?.ToString();
+            }
+            catch (InvalidOperationException)
+            {
+                // Тело ответа уже прочитано или недоступно: обойдёмся кодом статуса.
+            }
+
+            return ProviderSupport.FromResponse(
+                result.Status,
+                retryAfter,
+                DisplayName,
+                body,
+                _isOfficial ? "platform.openai.com/settings/organization/billing" : "в личном кабинете сервиса");
         }
 
         return exception is ClientResultException || ProviderSupport.IsNetworkFailure(exception)

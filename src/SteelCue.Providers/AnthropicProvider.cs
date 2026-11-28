@@ -271,7 +271,7 @@ public sealed class AnthropicProvider : ILlmProvider
                 return llm;
             case AnthropicApiException api:
                 // SDK сам учитывает Retry-After при повторе и не отдаёт заголовок наружу.
-                return ProviderSupport.FromStatus((int)api.StatusCode, null, Name);
+                return ProviderSupport.FromResponse((int)api.StatusCode, null, Name, api.ResponseBody, "platform.claude.com → Billing");
             case AnthropicIOException:
                 return ProviderSupport.Network(Name);
         }

@@ -4,6 +4,9 @@ public enum LlmErrorKind
 {
     NotConfigured,
     InvalidKey,
+
+    /// <summary>На счёте API закончились средства или исчерпан лимит расходов.</summary>
+    QuotaExceeded,
     Forbidden,
     RateLimited,
     Network,
@@ -31,6 +34,9 @@ public sealed class LlmException : Exception
     public TimeSpan? RetryAfter { get; }
 
     public int? StatusCode { get; }
+
+    /// <summary>Параметр запроса, который отклонил сервер (например, max_tokens), если сервер его назвал.</summary>
+    public string? Parameter { get; init; }
 }
 
 /// <summary>Параметры подключения. Намеренно не record: ключ не должен попасть в ToString.</summary>

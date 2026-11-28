@@ -2,7 +2,10 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
 
+    <!-- Круглая стеклянная кнопка-иконка -->
     <Style x:Key="IconButton" TargetType="ButtonBase">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Width" Value="30" />
@@ -15,22 +18,25 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ButtonBase">
-                    <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="6">
+                    <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="15"
+                            BorderThickness="1" BorderBrush="Transparent">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource CueHover}" />
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource CueCardBorder}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Root" Property="Opacity" Value="0.7" />
+                            <Setter TargetName="Root" Property="Opacity" Value="0.65" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.35" />
+                            <Setter Property="Opacity" Value="0.3" />
                         </Trigger>
                         <Trigger Property="ToggleButton.IsChecked" Value="True">
                             <Setter Property="Foreground" Value="{DynamicResource CueAccent}" />
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource CueHover}" />
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource CueCardBorder}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -38,30 +44,47 @@
         </Setter>
     </Style>
 
+    <!-- Главная кнопка: светящаяся капсула с переливом -->
     <Style x:Key="PrimaryButton" TargetType="Button">
         <Setter Property="Focusable" Value="False" />
-        <Setter Property="Height" Value="32" />
-        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Padding" Value="18,0" />
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource CueOnAccent}" />
-        <Setter Property="Background" Value="{DynamicResource CueAccent}" />
+        <Setter Property="Background" Value="{DynamicResource CuePrimary}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Root" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Glow" CornerRadius="17" Background="{TemplateBinding Background}" Opacity="0.45" Margin="2,4,2,-2">
+                            <Border.Effect>
+                                <BlurEffect Radius="12" />
+                            </Border.Effect>
+                        </Border>
+                        <Border x:Name="Root" CornerRadius="17" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Border CornerRadius="17" Height="16" VerticalAlignment="Top" Margin="1,1,1,0" IsHitTestVisible="False">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Offset="0" Color="#59FFFFFF" />
+                                    <GradientStop Offset="1" Color="#00FFFFFF" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Root" Property="Opacity" Value="0.88" />
+                            <Setter TargetName="Glow" Property="Opacity" Value="0.75" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Root" Property="Opacity" Value="0.7" />
+                            <Setter TargetName="Root" Property="Opacity" Value="0.8" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Root" Property="Opacity" Value="0.4" />
+                            <Setter Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -69,25 +92,28 @@
         </Setter>
     </Style>
 
+    <!-- Стеклянная «пилюля» быстрого действия -->
     <Style x:Key="ChipButton" TargetType="Button">
         <Setter Property="Focusable" Value="False" />
-        <Setter Property="Margin" Value="0,0,6,4" />
-        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="Margin" Value="0,0,6,6" />
+        <Setter Property="Padding" Value="12,4" />
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{DynamicResource CueText}" />
         <Setter Property="Background" Value="{DynamicResource CueSurface}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource CueBorder}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CueCardBorder}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Root" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                            BorderThickness="1" CornerRadius="13" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Root" Property="Background" Value="{DynamicResource CueHover}" />
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource CueAccent}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Root" Property="Opacity" Value="0.7" />
@@ -101,13 +127,14 @@
         </Setter>
     </Style>
 
+    <!-- Тонкий индикатор уровня с переливом -->
     <Style x:Key="Meter" TargetType="ProgressBar">
         <Setter Property="Height" Value="4" />
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Maximum" Value="1" />
         <Setter Property="Focusable" Value="False" />
-        <Setter Property="Foreground" Value="{DynamicResource CueMeter}" />
-        <Setter Property="Background" Value="{DynamicResource CueHover}" />
+        <Setter Property="Foreground" Value="{DynamicResource CueMeterFill}" />
+        <Setter Property="Background" Value="{DynamicResource CueSurface}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
@@ -120,8 +147,53 @@
         </Setter>
     </Style>
 
+    <!-- Тонкий стеклянный ползунок прозрачности -->
+    <Style x:Key="GlassSlider" TargetType="Slider">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Height" Value="18" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid VerticalAlignment="Center">
+                        <Border Height="3" CornerRadius="1.5" Background="{DynamicResource CueSurface}" />
+                        <Track x:Name="PART_Track">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Height="3" CornerRadius="1.5" Background="{DynamicResource CuePrimary}" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="Transparent" />
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Focusable="False">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Ellipse Width="12" Height="12" Fill="{DynamicResource CueText}" Stroke="{DynamicResource CueAccent}" StrokeThickness="2" />
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="SectionLabel" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
+        <Setter Property="FontSize" Value="10.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource CueMuted}" />
     </Style>

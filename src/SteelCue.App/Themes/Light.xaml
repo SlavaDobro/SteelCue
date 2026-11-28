@@ -1,16 +1,65 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="CueBg" Color="#F4F5F7" />
-    <SolidColorBrush x:Key="CueSurface" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="CueHover" Color="#E6E9ED" />
-    <SolidColorBrush x:Key="CueBorder" Color="#D3D8DF" />
-    <SolidColorBrush x:Key="CueText" Color="#1B2026" />
-    <SolidColorBrush x:Key="CueMuted" Color="#596472" />
-    <SolidColorBrush x:Key="CueAccent" Color="#1766AE" />
-    <SolidColorBrush x:Key="CueOnAccent" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="CueGood" Color="#1B8A55" />
-    <SolidColorBrush x:Key="CueWarn" Color="#A86F00" />
-    <SolidColorBrush x:Key="CueDanger" Color="#C33237" />
-    <SolidColorBrush x:Key="CueDangerBg" Color="#FBE6E7" />
-    <SolidColorBrush x:Key="CueMeter" Color="#1B8A55" />
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+    <!-- Светлое стекло: матовое, с холодным перламутровым отливом -->
+
+    <sys:UInt32 x:Key="CueBlurTint">0xA6FAF6F2</sys:UInt32>
+
+    <SolidColorBrush x:Key="CueBg" Color="#FFF3F5FA" />
+    <SolidColorBrush x:Key="CueGlassFallback" Color="#F2F3F5FA" />
+
+    <SolidColorBrush x:Key="CueSurface" Color="#80FFFFFF" />
+    <SolidColorBrush x:Key="CueHover" Color="#1A0F172A" />
+    <SolidColorBrush x:Key="CueBorder" Color="#1F0F172A" />
+    <SolidColorBrush x:Key="CueText" Color="#FF0F172A" />
+    <SolidColorBrush x:Key="CueMuted" Color="#FF4B5768" />
+    <SolidColorBrush x:Key="CueAccent" Color="#FF0369A1" />
+    <SolidColorBrush x:Key="CueAccent2" Color="#FF6D28D9" />
+    <SolidColorBrush x:Key="CueOnAccent" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="CueGood" Color="#FF047857" />
+    <SolidColorBrush x:Key="CueWarn" Color="#FFB45309" />
+    <SolidColorBrush x:Key="CueDanger" Color="#FFB91C1C" />
+    <SolidColorBrush x:Key="CueDangerBg" Color="#24F87171" />
+    <SolidColorBrush x:Key="CueMeter" Color="#FF059669" />
+
+    <Color x:Key="CueGlowGood">#FF10B981</Color>
+    <Color x:Key="CueGlowAccent">#FF0EA5E9</Color>
+
+    <LinearGradientBrush x:Key="CueGlassFill" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#B3FFFFFF" />
+        <GradientStop Offset="0.55" Color="#73FFFFFF" />
+        <GradientStop Offset="1" Color="#8CFFFFFF" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="CueGlassRim" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Offset="0" Color="#FFFFFFFF" />
+        <GradientStop Offset="0.45" Color="#40FFFFFF" />
+        <GradientStop Offset="0.8" Color="#260F172A" />
+        <GradientStop Offset="1" Color="#668B5CF6" />
+    </LinearGradientBrush>
+
+    <RadialGradientBrush x:Key="CueAuroraA" Center="0.08,0.02" GradientOrigin="0.08,0.02" RadiusX="0.75" RadiusY="0.45">
+        <GradientStop Offset="0" Color="#4D5EEAD4" />
+        <GradientStop Offset="1" Color="#005EEAD4" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="CueAuroraB" Center="0.95,0.98" GradientOrigin="0.95,0.98" RadiusX="0.8" RadiusY="0.5">
+        <GradientStop Offset="0" Color="#40A78BFA" />
+        <GradientStop Offset="1" Color="#00A78BFA" />
+    </RadialGradientBrush>
+
+    <LinearGradientBrush x:Key="CueCardFill" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="#B3FFFFFF" />
+        <GradientStop Offset="1" Color="#80FFFFFF" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="CueCardBorder" Color="#CCFFFFFF" />
+
+    <LinearGradientBrush x:Key="CuePrimary" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#FF0891B2" />
+        <GradientStop Offset="1" Color="#FF7C3AED" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CueMeterFill" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#FF10B981" />
+        <GradientStop Offset="0.5" Color="#FF0EA5E9" />
+        <GradientStop Offset="1" Color="#FF8B5CF6" />
+    </LinearGradientBrush>
 </ResourceDictionary>

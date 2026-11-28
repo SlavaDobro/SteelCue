@@ -44,7 +44,7 @@ public class ReasoningTests
         var provider = OpenAiCompatibleProvider.CreateCustom();
 
         Assert.Equal("ответ", await Drain(provider, server, ReasoningLevel.Minimal));
-        Assert.Equal(["none", "minimal"], server.Requests.Select(r => Effort(r.Body)).ToArray());
+        Assert.Equal(new string?[] { "none", "minimal" }, server.Requests.Select(r => Effort(r.Body)).ToArray());
 
         // Второй запрос сразу идёт с рабочим уровнем, без лишней попытки.
         await Drain(provider, server, ReasoningLevel.Minimal);
@@ -63,7 +63,7 @@ public class ReasoningTests
         };
 
         Assert.Equal("без рассуждений", await Drain(OpenAiCompatibleProvider.CreateCustom(), server, ReasoningLevel.Low));
-        Assert.Equal(["low", null], server.Requests.Select(r => Effort(r.Body)).ToArray());
+        Assert.Equal(new string?[] { "low", null }, server.Requests.Select(r => Effort(r.Body)).ToArray());
     }
 
     [Fact]
@@ -88,6 +88,58 @@ public class ReasoningTests
         var request = new LlmRequest("gpt-test", "s", null, "u", 200, TimeSpan.FromSeconds(8), Reasoning: level);
         var text = new StringBuilder();
         await foreach (var item in provider.StreamAsync(new LlmConnection("k", server.OpenAiUri), request, CancellationToken.None))
+        {
+            text.Append(item.Text);
+        }
+
+        return text.ToString();
+    }
+}
+
+public class TokenFieldTests
+{
+    private const string Rejection =
+        """{"error":{"message":"Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.","type":"invalid_request_error","param":"max_tokens","code":"unsupported_parameter"}}""";
+
+    [Fact]
+    public async Task Switches_to_max_completion_tokens_and_remembers()
+    {
+        // Так отвечают новые модели GPT, в том числе через прокси вроде ProxyAPI.
+        await using var server = new FakeLlmServer
+        {
+            Handler = request => request.Body.Contains("\"max_tokens\"", StringComparison.Ordinal)
+                ? new FakeResponse.Status(400, Body: Rejection)
+                : new FakeResponse.Stream(["готово"]),
+        };
+        var provider = OpenAiCompatibleProvider.CreateCustom();
+        var request = new LlmRequest("openai/gpt-6.2-sol", "s", null, "u", 700, TimeSpan.FromSeconds(8), Reasoning: ReasoningLevel.Low);
+        var connection = new LlmConnection("k", server.OpenAiUri);
+
+        Assert.Equal("готово", await Drain(provider, connection, request));
+        var bodies = server.Requests.Select(r => r.Body).ToList();
+        Assert.Equal(2, bodies.Count);
+        Assert.Contains("\"max_tokens\":700", bodies[0]);
+        Assert.Contains("\"max_completion_tokens\":700", bodies[1]);
+        Assert.Contains("\"reasoning_effort\":\"low\"", bodies[1]);
+
+        await Drain(provider, connection, request);
+        Assert.Equal(3, server.GenerationCount);
+        Assert.Contains("\"max_completion_tokens\"", server.Requests.Last().Body);
+    }
+
+    [Fact]
+    public void Recognizes_rejected_parameter_from_message_without_param_field()
+    {
+        var error = ProviderSupport.FromResponse(400, null, "X",
+            """{"error":{"message":"Use max_completion_tokens instead of max_tokens","type":"invalid_request_error"}}""", "url");
+        Assert.Equal("max_tokens", error.Parameter);
+        Assert.Equal(LlmErrorKind.BadRequest, error.Kind);
+    }
+
+    private static async Task<string> Drain(ILlmProvider provider, LlmConnection connection, LlmRequest request)
+    {
+        var text = new System.Text.StringBuilder();
+        await foreach (var item in provider.StreamAsync(connection, request, CancellationToken.None))
         {
             text.Append(item.Text);
         }

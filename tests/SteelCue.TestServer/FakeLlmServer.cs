@@ -13,7 +13,7 @@ public abstract record FakeResponse
     /// <summary>Нормальный потоковый ответ.</summary>
     public sealed record Stream(string[] Chunks, int DelayMs = 5, string Finish = "stop") : FakeResponse;
 
-    public sealed record Status(int Code, string? RetryAfter = null) : FakeResponse;
+    public sealed record Status(int Code, string? RetryAfter = null, string? Body = null) : FakeResponse;
 
     /// <summary>Отдаёт часть ответа и замолкает, не закрывая соединение.</summary>
     public sealed record Stall(string[] Chunks) : FakeResponse;
@@ -239,7 +239,7 @@ public sealed class FakeLlmServer : IAsyncDisposable
 
     private static async Task WriteStatusAsync(NetworkStream stream, FakeResponse.Status status)
     {
-        var body = Encoding.UTF8.GetBytes("{\"type\":\"error\",\"error\":{\"type\":\"test_error\",\"message\":\"test failure\"}}");
+        var body = Encoding.UTF8.GetBytes(status.Body ?? "{\"type\":\"error\",\"error\":{\"type\":\"test_error\",\"message\":\"test failure\"}}");
         var retry = status.RetryAfter is null ? string.Empty : $"Retry-After: {status.RetryAfter}\r\nx-should-retry: false\r\n";
         var shouldRetry = status.RetryAfter is null ? "x-should-retry: false\r\n" : string.Empty;
         var head = $"HTTP/1.1 {status.Code} Test\r\nContent-Type: application/json\r\n{retry}{shouldRetry}Content-Length: {body.Length}\r\nConnection: close\r\n\r\n";

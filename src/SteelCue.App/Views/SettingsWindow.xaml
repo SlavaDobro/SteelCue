@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Настройки SteelCue"
+        Icon="/Assets/SteelCue.ico"
         AutomationProperties.AutomationId="SettingsWindow"
         Width="680" Height="680" MinWidth="560" MinHeight="480"
         WindowStartupLocation="CenterScreen"
@@ -225,6 +226,9 @@
                         <Slider Minimum="10" Maximum="28" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding FontSizeValue}" />
 
                         <CheckBox Margin="0,14,0,0" Content="Тёмная тема" IsChecked="{Binding IsDarkTheme}" />
+
+                        <CheckBox Margin="0,10,0,0" AutomationProperties.AutomationId="GlassBlur" Content="Матовое стекло (размытие фона под окном)" IsChecked="{Binding GlassBlur}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Если размытие мешает читать или тормозит на слабом ПК, выключите: окно станет плотным полупрозрачным." />
 
                         <CheckBox Margin="0,22,0,0" AutomationProperties.AutomationId="ExcludeCheck" FontWeight="SemiBold"
                                   Content="Исключить окна SteelCue из захвата экрана" IsChecked="{Binding ExcludeFromCapture}" />

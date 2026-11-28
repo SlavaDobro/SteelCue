@@ -46,7 +46,12 @@ public partial class OverlayWindow : Window
         viewModel.TranscriptChanged += () => Dispatcher.InvokeAsync(ScrollTranscriptIfAtEnd);
         viewModel.SettingsRequested += OpenSettings;
         viewModel.ExclusionChanged += ApplyExclusion;
-        viewModel.ThemeChanged += () => ((App)Application.Current).ApplyTheme(services.Settings.Overlay.Theme);
+        viewModel.ThemeChanged += () =>
+        {
+            ((App)Application.Current).ApplyTheme(services.Settings.Overlay.Theme);
+            ApplyGlass();
+        };
+        viewModel.GlassChanged += ApplyGlass;
         viewModel.MinimizeRequested += () => WindowState = WindowState.Minimized;
         viewModel.CloseRequested += () => Close();
         viewModel.CustomQuestionRequested += OpenQuestionDialog;
@@ -84,6 +89,21 @@ public partial class OverlayWindow : Window
 
     public void SuspendHotkeys() => _hotkeys?.UnregisterAll();
 
+    /// <summary>Включает размытие под окном; если Windows не смогла, делает фон плотнее для читаемости.</summary>
+    public void ApplyGlass()
+    {
+        var tint = Application.Current.TryFindResource("CueBlurTint") is uint value ? value : 0x99281A10u;
+        var blurred = GlassEffect.Apply(new WindowInteropHelper(this).Handle, _services.Settings.Overlay.GlassBlur, tint);
+        if (blurred)
+        {
+            GlassBase.Background = System.Windows.Media.Brushes.Transparent;
+        }
+        else
+        {
+            GlassBase.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "CueGlassFallback");
+        }
+    }
+
     public void ApplyExclusion()
     {
         var exclude = _services.Settings.Overlay.ExcludeFromCapture;
@@ -120,6 +140,7 @@ public partial class OverlayWindow : Window
 
         // Вызывается до первого показа окна: оно не попадёт в захват ни на кадр.
         ApplyExclusion();
+        ApplyGlass();
     }
 
     protected override void OnClosing(CancelEventArgs e)

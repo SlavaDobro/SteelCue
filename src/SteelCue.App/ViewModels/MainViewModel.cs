@@ -87,6 +87,7 @@ public sealed partial class MainViewModel : ObservableObject
         _isDarkTheme = overlay.Theme == AppTheme.Dark;
         _isAutoMode = services.Settings.Hints.AutoMode;
         _excludeFromCapture = overlay.ExcludeFromCapture;
+        _glassBlur = overlay.GlassBlur;
         _answerHeader = BuildAnswerHeader();
 
         _uiTimer = new DispatcherTimer(DispatcherPriority.Render, dispatcher) { Interval = TimeSpan.FromMilliseconds(50) };
@@ -147,6 +148,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public event Action? ThemeChanged;
 
+    public event Action? GlassChanged;
+
     public event Action? MinimizeRequested;
 
     public event Action? CloseRequested;
@@ -159,7 +162,14 @@ public sealed partial class MainViewModel : ObservableObject
     private string _statusText = "Остановлено";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPulsing))]
     private ActivityKind _activity = ActivityKind.Stopped;
+
+    [ObservableProperty]
+    private bool _glassBlur;
+
+    /// <summary>Точка статуса «дышит», пока программа слушает, распознаёт или думает.</summary>
+    public bool IsPulsing => Activity is ActivityKind.Listening or ActivityKind.Recognizing or ActivityKind.Generating;
 
     [ObservableProperty]
     private double _systemLevel;
@@ -294,6 +304,7 @@ public sealed partial class MainViewModel : ObservableObject
         IsDarkTheme = settings.Overlay.Theme == AppTheme.Dark;
         IsAutoMode = settings.Hints.AutoMode;
         ExcludeFromCapture = settings.Overlay.ExcludeFromCapture;
+        GlassBlur = settings.Overlay.GlassBlur;
         _hintError = null;
         RefreshStatus();
     }
@@ -519,6 +530,13 @@ public sealed partial class MainViewModel : ObservableObject
         _services.Hints.AutoEnabled = value;
         _services.Hints.ResetProviderBlocks();
         _services.SaveSettings();
+    }
+
+    partial void OnGlassBlurChanged(bool value)
+    {
+        _services.Settings.Overlay.GlassBlur = value;
+        _services.SaveSettings();
+        GlassChanged?.Invoke();
     }
 
     partial void OnExcludeFromCaptureChanged(bool value)

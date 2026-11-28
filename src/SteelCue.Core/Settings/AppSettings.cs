@@ -133,6 +133,9 @@ public sealed class OverlaySettings
 
     public AppTheme Theme { get; set; } = AppTheme.Dark;
 
+    /// <summary>Матовое стекло: размытие того, что под окном подсказок.</summary>
+    public bool GlassBlur { get; set; } = true;
+
     /// <summary>Окна SteelCue по умолчанию исключены из захвата экрана.</summary>
     public bool ExcludeFromCapture { get; set; } = true;
 }

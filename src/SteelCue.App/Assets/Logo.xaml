@@ -1,0 +1,131 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+        Логотип SteelCue: стеклянная плитка, звуковые волны («слушаю») переходят в искру («подсказываю»).
+        Холст 256×256. Тот же рисунок используется для иконки приложения (Assets/SteelCue.ico).
+    -->
+    <DrawingGroup x:Key="CueLogoDrawing">
+        <DrawingGroup.ClipGeometry>
+            <RectangleGeometry Rect="0,0,256,256" />
+        </DrawingGroup.ClipGeometry>
+
+        <!-- Невидимая рамка задаёт размер холста -->
+        <GeometryDrawing Brush="Transparent">
+            <GeometryDrawing.Geometry>
+                <RectangleGeometry Rect="0,0,256,256" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+
+        <!-- Плитка: перелив бирюзовый → синий → фиолетовый -->
+        <GeometryDrawing>
+            <GeometryDrawing.Brush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Offset="0" Color="#FF5EEAD4" />
+                    <GradientStop Offset="0.45" Color="#FF38BDF8" />
+                    <GradientStop Offset="1" Color="#FF8B5CF6" />
+                </LinearGradientBrush>
+            </GeometryDrawing.Brush>
+            <GeometryDrawing.Geometry>
+                <RectangleGeometry Rect="12,12,232,232" RadiusX="60" RadiusY="60" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+
+        <!-- Глубина: затемнение к низу -->
+        <GeometryDrawing>
+            <GeometryDrawing.Brush>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                    <GradientStop Offset="0.35" Color="#00101830" />
+                    <GradientStop Offset="1" Color="#66101830" />
+                </LinearGradientBrush>
+            </GeometryDrawing.Brush>
+            <GeometryDrawing.Geometry>
+                <RectangleGeometry Rect="12,12,232,232" RadiusX="60" RadiusY="60" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+
+        <!-- Стеклянный блик в верхней половине -->
+        <GeometryDrawing>
+            <GeometryDrawing.Brush>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                    <GradientStop Offset="0" Color="#73FFFFFF" />
+                    <GradientStop Offset="1" Color="#00FFFFFF" />
+                </LinearGradientBrush>
+            </GeometryDrawing.Brush>
+            <GeometryDrawing.Geometry>
+                <PathGeometry Figures="M 72,12 L 184,12 C 217,12 244,39 244,72 L 244,104 C 190,122 110,124 12,98 L 12,72 C 12,39 39,12 72,12 Z" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+
+        <!-- Светлая кромка -->
+        <GeometryDrawing>
+            <GeometryDrawing.Pen>
+                <Pen Thickness="4">
+                    <Pen.Brush>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Offset="0" Color="#B3FFFFFF" />
+                            <GradientStop Offset="0.5" Color="#26FFFFFF" />
+                            <GradientStop Offset="1" Color="#66FFFFFF" />
+                        </LinearGradientBrush>
+                    </Pen.Brush>
+                </Pen>
+            </GeometryDrawing.Pen>
+            <GeometryDrawing.Geometry>
+                <RectangleGeometry Rect="14,14,228,228" RadiusX="58" RadiusY="58" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+
+        <!-- Источник звука -->
+        <GeometryDrawing Brush="White">
+            <GeometryDrawing.Geometry>
+                <EllipseGeometry Center="70,146" RadiusX="11" RadiusY="11" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+
+        <!-- Звуковые волны -->
+        <GeometryDrawing>
+            <GeometryDrawing.Pen>
+                <Pen Brush="White" Thickness="15" StartLineCap="Round" EndLineCap="Round" />
+            </GeometryDrawing.Pen>
+            <GeometryDrawing.Geometry>
+                <PathGeometry Figures="M 89.3,123 A 30,30 0 0 1 89.3,169" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+        <GeometryDrawing>
+            <GeometryDrawing.Pen>
+                <Pen Brush="#D9FFFFFF" Thickness="14" StartLineCap="Round" EndLineCap="Round" />
+            </GeometryDrawing.Pen>
+            <GeometryDrawing.Geometry>
+                <PathGeometry Figures="M 106,103 A 56,56 0 0 1 106,189" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+
+        <!-- Сияние под искрой -->
+        <GeometryDrawing>
+            <GeometryDrawing.Brush>
+                <RadialGradientBrush>
+                    <GradientStop Offset="0" Color="#8CFFFFFF" />
+                    <GradientStop Offset="1" Color="#00FFFFFF" />
+                </RadialGradientBrush>
+            </GeometryDrawing.Brush>
+            <GeometryDrawing.Geometry>
+                <EllipseGeometry Center="170,100" RadiusX="62" RadiusY="62" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+
+        <!-- Искра-подсказка -->
+        <GeometryDrawing Brush="White">
+            <GeometryDrawing.Geometry>
+                <PathGeometry Figures="M 170,48 C 175,82 186,93 220,98 C 186,103 175,114 170,148 C 165,114 154,103 120,98 C 154,93 165,82 170,48 Z" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+
+        <!-- Малая искра -->
+        <GeometryDrawing Brush="#E6FFFFFF">
+            <GeometryDrawing.Geometry>
+                <PathGeometry Figures="M 205,150 C 207,163 211,167 224,169 C 211,171 207,175 205,188 C 203,175 199,171 186,169 C 199,167 203,163 205,150 Z" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+    </DrawingGroup>
+
+    <DrawingImage x:Key="CueLogo" Drawing="{StaticResource CueLogoDrawing}" />
+</ResourceDictionary>

@@ -8,6 +8,7 @@
     <UseWPF>true</UseWPF>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\SteelCue.ico</ApplicationIcon>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <!-- Fluent-тема WPF помечена как экспериментальная. -->
@@ -20,6 +21,9 @@
     <ProjectReference Include="..\SteelCue.Providers\SteelCue.Providers.csproj" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="PdfPig" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\SteelCue.ico" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="SteelCue.Tests" />

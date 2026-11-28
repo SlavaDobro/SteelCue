@@ -183,7 +183,9 @@ public sealed class RealtimeAnswerProvider : ILlmProvider
     private static LlmException MapError(string code) => code switch
     {
         "invalid_api_key" => new LlmException(LlmErrorKind.InvalidKey, $"{Name}: неверный API-ключ."),
-        "rate_limit_exceeded" or "insufficient_quota" => new LlmException(LlmErrorKind.RateLimited, $"{Name}: превышен лимит запросов или квота."),
+        "insufficient_quota" => new LlmException(LlmErrorKind.QuotaExceeded,
+            $"{Name}: на счёте API закончились средства. Пополните баланс: platform.openai.com/settings/organization/billing"),
+        "rate_limit_exceeded" => new LlmException(LlmErrorKind.RateLimited, $"{Name}: слишком много запросов подряд. Подождите немного."),
         "conversation_already_has_active_response" => new LlmException(LlmErrorKind.BadRequest, $"{Name}: предыдущий ответ ещё не завершён."),
         _ => new LlmException(LlmErrorKind.BadRequest, $"{Name}: сервер отклонил запрос ({code})."),
     };
