@@ -29,7 +29,8 @@ public sealed record HintRuntime(
     int MaxOutputTokens,
     TimeSpan IdleTimeout,
     MeetingContext Meeting,
-    bool PreferFast = false);
+    bool PreferFast = false,
+    ReasoningLevel Reasoning = ReasoningLevel.Auto);
 
 public sealed record HintStarted(long RunId, HintTrigger Trigger, string Question);
 
@@ -394,7 +395,8 @@ public sealed class HintOrchestrator : IAsyncDisposable
                 runtime.MaxOutputTokens,
                 runtime.IdleTimeout,
                 runtime.PreferFast,
-                pending.Ask.Screenshot is { } screenshot ? [screenshot] : null);
+                pending.Ask.Screenshot is { } screenshot ? [screenshot] : null,
+                runtime.Reasoning);
 
             Started?.Invoke(new HintStarted(runId, pending.Trigger, PromptBuilder.Describe(pending.Ask, pending.Turn)));
             started = true;

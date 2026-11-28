@@ -62,7 +62,19 @@ public sealed record LlmRequest(
     int MaxOutputTokens,
     TimeSpan IdleTimeout,
     bool PreferFast = false,
-    IReadOnlyList<LlmImage>? Images = null);
+    IReadOnlyList<LlmImage>? Images = null,
+    ReasoningLevel Reasoning = ReasoningLevel.Auto);
+
+/// <summary>Глубина размышлений моделей с рассуждением: меньше — быстрее ответ, больше — точнее на сложных задачах.</summary>
+public enum ReasoningLevel
+{
+    /// <summary>Не передавать: модель думает столько, сколько задано у неё по умолчанию.</summary>
+    Auto,
+    Minimal,
+    Low,
+    Medium,
+    High,
+}
 
 /// <summary>Изображение для модели (снимок экрана). Хранится только в памяти.</summary>
 public sealed record LlmImage(string MediaType, byte[] Data, int Width, int Height)

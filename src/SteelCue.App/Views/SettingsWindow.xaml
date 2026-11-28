@@ -141,6 +141,13 @@
                             </StackPanel>
                         </Grid>
 
+                        <StackPanel Visibility="{Binding ShowsReasoning, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Глубина размышлений" />
+                            <ComboBox AutomationProperties.AutomationId="ReasoningLevel" ItemsSource="{Binding ReasoningLevels}" SelectedItem="{Binding SelectedReasoning}" />
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Новые модели GPT сначала думают, потом отвечают. Чем меньше глубина, тем быстрее подсказка; для трудных задач по коду поставьте «Высокую». Если модель не поддерживает уровень, программа подберёт ближайший." />
+                        </StackPanel>
+
                         <CheckBox Margin="0,16,0,0" AutomationProperties.AutomationId="ClaudeFastMode"
                                   Content="Быстрый режим Claude" IsChecked="{Binding ClaudeFastMode}" />
                         <TextBlock Style="{StaticResource Hint}"

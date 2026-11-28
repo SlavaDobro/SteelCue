@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using OpenAI;
 using OpenAI.Chat;
 using OpenAI.Models;
+using SteelCue.Core.Diagnostics;
 using SteelCue.Core.Llm;
 
 namespace SteelCue.Providers;
@@ -21,6 +22,7 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
     ];
 
     private readonly bool _isOfficial;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string?> _workingEffort = new();
 
     private OpenAiCompatibleProvider(string id, string displayName, bool isOfficial)
     {
@@ -77,6 +79,70 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
         LlmRequest request,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        // Модели поддерживают разные уровни: если сервер отклонил уровень, пробуем следующий
+        // и запоминаем рабочий для этой модели, чтобы не тратить лишний запрос в следующий раз.
+        var candidates = EffortCandidates(request.Reasoning);
+        var key = $"{connection.Endpoint?.ToString() ?? "openai"}|{request.Model}|{request.Reasoning}";
+        var start = _workingEffort.TryGetValue(key, out var known) ? Math.Max(0, Array.IndexOf(candidates, known)) : 0;
+
+        for (var index = start; index < candidates.Length; index++)
+        {
+            var effort = candidates[index];
+            var produced = false;
+            var tryNext = false;
+            var enumerator = StreamOnceAsync(connection, request, effort, cancellationToken).GetAsyncEnumerator(cancellationToken);
+            await using (enumerator.ConfigureAwait(false))
+            {
+                while (true)
+                {
+                    bool hasNext;
+                    try
+                    {
+                        hasNext = await enumerator.MoveNextAsync().ConfigureAwait(false);
+                    }
+                    catch (LlmException ex) when (!produced && effort is not null
+                                                  && ex.Kind == LlmErrorKind.BadRequest
+                                                  && index < candidates.Length - 1)
+                    {
+                        tryNext = true;
+                        break;
+                    }
+
+                    if (!hasNext)
+                    {
+                        break;
+                    }
+
+                    produced = true;
+                    yield return enumerator.Current;
+                }
+            }
+
+            if (!tryNext)
+            {
+                _workingEffort[key] = effort;
+                yield break;
+            }
+
+            Diag.Info("OpenAI", $"Модель не приняла уровень рассуждения «{effort}», пробую следующий.");
+        }
+    }
+
+    internal static string?[] EffortCandidates(ReasoningLevel level) => level switch
+    {
+        ReasoningLevel.Minimal => ["none", "minimal", "low", null],
+        ReasoningLevel.Low => ["low", null],
+        ReasoningLevel.Medium => ["medium", null],
+        ReasoningLevel.High => ["high", null],
+        _ => [null],
+    };
+
+    private async IAsyncEnumerable<LlmStreamItem> StreamOnceAsync(
+        LlmConnection connection,
+        LlmRequest request,
+        string? effort,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
         var (credential, options) = BuildClientParts(connection);
         var client = new ChatClient(request.Model, credential, options);
 
@@ -104,6 +170,13 @@ public sealed class OpenAiCompatibleProvider : ILlmProvider
             // Совместимые серверы чаще понимают классическое поле max_tokens.
 #pragma warning disable SCME0001
             chatOptions.Patch.Set("$.max_tokens"u8, request.MaxOutputTokens);
+#pragma warning restore SCME0001
+        }
+
+        if (effort is not null)
+        {
+#pragma warning disable SCME0001
+            chatOptions.Patch.Set("$.reasoning_effort"u8, effort);
 #pragma warning restore SCME0001
         }
 

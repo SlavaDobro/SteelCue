@@ -85,6 +85,9 @@ public sealed class LlmSettings
 
     /// <summary>Быстрый режим Claude (speed: fast): ответ генерируется быстрее, но стоит вдвое дороже.</summary>
     public bool ClaudeFastMode { get; set; }
+
+    /// <summary>Глубина размышлений для моделей OpenAI и совместимых серверов. Низкая — быстрые подсказки.</summary>
+    public Llm.ReasoningLevel Reasoning { get; set; } = Llm.ReasoningLevel.Low;
 }
 
 public sealed class HintSettings

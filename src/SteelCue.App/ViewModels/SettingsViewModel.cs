@@ -68,6 +68,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _maxOutputTokens = _draft.Llm.MaxOutputTokens;
         _timeoutSeconds = _draft.Llm.TimeoutSeconds;
         _claudeFastMode = _draft.Llm.ClaudeFastMode;
+        _selectedReasoning = ReasoningLevels.First(r => r.Value == _draft.Llm.Reasoning);
         _autoMode = _draft.Hints.AutoMode;
         _meetingTopic = _draft.Hints.MeetingTopic ?? string.Empty;
         _referenceText = _draft.Hints.ReferenceText ?? string.Empty;
@@ -197,7 +198,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     private double _downloadProgress;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCustomProvider))]
+    [NotifyPropertyChangedFor(nameof(IsCustomProvider), nameof(ShowsReasoning))]
     private Choice<string> _selectedProvider;
 
     [ObservableProperty]
@@ -223,6 +224,20 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _claudeFastMode;
+
+    [ObservableProperty]
+    private Choice<ReasoningLevel> _selectedReasoning;
+
+    public IReadOnlyList<Choice<ReasoningLevel>> ReasoningLevels { get; } =
+    [
+        new(ReasoningLevel.Minimal, "Минимальная — быстрее всего"),
+        new(ReasoningLevel.Low, "Низкая — быстро (рекомендуется)"),
+        new(ReasoningLevel.Medium, "Средняя"),
+        new(ReasoningLevel.High, "Высокая — для сложных задач, медленнее"),
+        new(ReasoningLevel.Auto, "Как у модели по умолчанию"),
+    ];
+
+    public bool ShowsReasoning => SelectedProvider?.Value != "anthropic";
 
     [ObservableProperty]
     private bool _autoMode;
@@ -559,6 +574,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _draft.Llm.MaxOutputTokens = Math.Clamp(MaxOutputTokens, 128, 16_000);
         _draft.Llm.TimeoutSeconds = Math.Clamp(TimeoutSeconds, 5, 300);
         _draft.Llm.ClaudeFastMode = ClaudeFastMode;
+        _draft.Llm.Reasoning = SelectedReasoning.Value;
 
         _draft.Hints.AutoMode = AutoMode;
         _draft.Hints.MeetingTopic = string.IsNullOrWhiteSpace(MeetingTopic) ? null : MeetingTopic.Trim();

@@ -201,7 +201,8 @@ public sealed class AppServices : IAsyncDisposable
             llm.MaxOutputTokens,
             TimeSpan.FromSeconds(Math.Clamp(llm.TimeoutSeconds, 5, 300)),
             BuildMeetingContext(),
-            llm.ClaudeFastMode);
+            llm.ClaudeFastMode,
+            llm.Reasoning);
     }
 
     /// <summary>Открывает соединение с провайдером заранее, не чаще раза в 30 секунд.</summary>
