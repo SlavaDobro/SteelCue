@@ -55,6 +55,36 @@ public partial class OverlayWindow : Window
         viewModel.MinimizeRequested += () => WindowState = WindowState.Minimized;
         viewModel.CloseRequested += () => Close();
         viewModel.CustomQuestionRequested += OpenQuestionDialog;
+        viewModel.PracticeRequested += OpenPractice;
+    }
+
+    private PracticeWindow? _practiceWindow;
+
+    private void OpenPractice()
+    {
+        if (_practiceWindow is not null)
+        {
+            if (_practiceWindow.WindowState == WindowState.Minimized)
+            {
+                _practiceWindow.WindowState = WindowState.Normal;
+            }
+
+            _practiceWindow.Activate();
+            return;
+        }
+
+        var window = new PracticeWindow(new PracticeViewModel(_services, Dispatcher));
+        var handle = new WindowInteropHelper(window).EnsureHandle();
+        // Тренировка — не подсказка во время разговора: окно остаётся видимым при демонстрации экрана.
+        _exclusion.KeepVisible(handle);
+        window.Closed += (_, _) =>
+        {
+            _exclusion.Forget(handle);
+            _practiceWindow = null;
+        };
+        _practiceWindow = window;
+        window.Show();
+        window.Activate();
     }
 
     public IReadOnlyDictionary<HotkeyAction, string> ApplyHotkeys()
@@ -163,6 +193,7 @@ public partial class OverlayWindow : Window
 
         _services.SaveSettings();
         _settingsWindow?.Close();
+        _practiceWindow?.Close();
         _hotkeys?.Dispose();
         _hotkeys = null;
         Hide();

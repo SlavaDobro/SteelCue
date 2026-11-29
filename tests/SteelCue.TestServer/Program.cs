@@ -35,6 +35,11 @@ static async Task<int> ServeAsync(int port, string logPath)
             "data:image/(jpeg|png);base64,[A-Za-z0-9+/=]+",
             match => $"data:image/{match.Groups[1].Value};base64,<{match.Length} chars>");
         File.AppendAllText(logPath, body + Environment.NewLine);
+        if (PracticeReply(request.Body) is { } practice)
+        {
+            return new FakeResponse.Stream(practice.Chunk(12).Select(c => new string(c)).ToArray(), DelayMs: 15);
+        }
+
         return new FakeResponse.Stream(
             ["Тестовый ", "потоковый ", "ответ: ", "сервер ", "получил ", "вопрос."],
             DelayMs: 60);
@@ -49,6 +54,35 @@ static async Task<int> ServeAsync(int port, string logPath)
     Console.WriteLine($"listening {server.OpenAiUri} and {realtime.Endpoint}");
     await Task.Delay(Timeout.Infinite);
     return 0;
+}
+
+// Ответы «интервьюера» для проверки окна тренировки.
+static string? PracticeReply(string body)
+{
+    if (!body.Contains("интервьюер и тренер", StringComparison.Ordinal))
+    {
+        return null;
+    }
+
+    if (body.Contains("Дай одну новую задачу", StringComparison.Ordinal))
+    {
+        return "## Чётность и максимум из трёх\n\nНапишите на Python две функции:\n\n- `is_even(n)` — возвращает `True`, если число чётное;\n" +
+               "- `max3(a, b, c)` — возвращает наибольшее из трёх чисел **без** встроенной `max`.\n\nПример:\n\n```python\nis_even(4)   # True\nmax3(1, 7, 3)  # 7\n```";
+    }
+
+    if (body.Contains("Проверь решение", StringComparison.Ordinal))
+    {
+        return "✅ Верно\n\nОбе функции работают. Хорошо, что `is_even` использует `%`.\n\n- Крайний случай: отрицательные числа тоже обрабатываются верно.\n\n" +
+               "**Вопрос интервьюера:** как изменится `max3`, если чисел будет произвольное количество?";
+    }
+
+    if (body.Contains("подсказку-наводку", StringComparison.Ordinal))
+    {
+        return "Подумайте, какой остаток даёт чётное число при делении на 2.";
+    }
+
+    return "### Эталонное решение\n\n```python\ndef is_even(n):\n    return n % 2 == 0\n\n\ndef max3(a, b, c):\n    best = a\n    if b > best:\n        best = b\n" +
+           "    if c > best:\n        best = c\n    return best\n```\n\nСложность — O(1).";
 }
 
 static async Task<int> DownloadAsync(string name)

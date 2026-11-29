@@ -241,6 +241,14 @@ public sealed class AppServices : IAsyncDisposable
                 TimeSpan.FromSeconds(Math.Clamp(llm.TimeoutSeconds, 5, 300)),
                 BuildMeetingContext());
         }
+
+        return BuildTextRuntime();
+    }
+
+    /// <summary>Текстовая модель из «Модели ИИ», независимо от режима распознавания. Её использует тренировка.</summary>
+    public HintRuntime BuildTextRuntime()
+    {
+        var llm = Settings.Llm;
         var provider = Providers.Find(llm.ProviderId)
                        ?? throw new LlmException(LlmErrorKind.NotConfigured, "Выберите провайдера в настройках.");
 

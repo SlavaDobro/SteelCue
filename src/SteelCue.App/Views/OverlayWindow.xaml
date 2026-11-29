@@ -382,6 +382,8 @@
                                 AutomationProperties.AutomationId="ScreenButton" Command="{Binding AnalyzeScreenCommand}" />
                         <Button Style="{StaticResource ChipButton}" Content="Спросить…" ToolTip="{Binding AskOwnTip}"
                                 AutomationProperties.AutomationId="AskOwnButton" Command="{Binding AskOwnCommand}" />
+                        <Button Style="{StaticResource ChipButton}" Content="Тренировка" ToolTip="Потренироваться перед собеседованием: задачи по коду, тексты и устные вопросы с проверкой"
+                                AutomationProperties.AutomationId="PracticeButton" Command="{Binding OpenPracticeCommand}" />
                     </WrapPanel>
                     <TextBlock Margin="2,0,0,8" FontSize="12" Foreground="{DynamicResource CueMuted}" TextWrapping="Wrap"
                                AutomationProperties.AutomationId="NoticeText" Text="{Binding Notice}">

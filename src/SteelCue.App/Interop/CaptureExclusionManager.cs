@@ -20,6 +20,7 @@ public sealed unsafe class CaptureExclusionManager : IDisposable
     private readonly HookProc _hookProc;
     private readonly EnumWindowsProc _enumProc;
     private readonly uint _threadId;
+    private readonly HashSet<nint> _alwaysVisible = [];
     private nint _hook;
     private bool _enabled;
     private int _failures;
@@ -59,6 +60,18 @@ public sealed unsafe class CaptureExclusionManager : IDisposable
         }
     }
 
+    /// <summary>
+    /// Окно, которое всегда остаётся видимым при демонстрации экрана (окно тренировки).
+    /// Вызывать до первого показа окна.
+    /// </summary>
+    public void KeepVisible(nint hwnd)
+    {
+        _alwaysVisible.Add(hwnd);
+        ApplyTo(hwnd, false);
+    }
+
+    public void Forget(nint hwnd) => _alwaysVisible.Remove(hwnd);
+
     public void Dispose()
     {
         if (_hook != 0)
@@ -91,6 +104,7 @@ public sealed unsafe class CaptureExclusionManager : IDisposable
 
     private void ApplyTo(nint hwnd, bool exclude)
     {
+        exclude &= !_alwaysVisible.Contains(hwnd);
         var wanted = exclude ? NativeMethods.WDA_EXCLUDEFROMCAPTURE : NativeMethods.WDA_NONE;
         if (NativeMethods.GetWindowDisplayAffinity(hwnd, out var current) && current == wanted)
         {
