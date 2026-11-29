@@ -48,6 +48,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private readonly AppServices _services;
     private readonly AppSettings _draft;
+    private string _baseline = string.Empty;
     private CancellationTokenSource? _downloadCts;
 
     public SettingsViewModel(AppServices services)
@@ -81,6 +82,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _realtimeTranscriptionModel = _draft.Speech.RealtimeTranscriptionModel;
         _realtimeEndpoint = _draft.Speech.RealtimeEndpoint ?? string.Empty;
         _selectedProfile = HintProfiles.Find(_draft.Hints.ProfileId);
+        _selectedStyle = AnswerStyles.Get(_draft.Hints.AnswerStyle);
         _customInstruction = _draft.Hints.CustomInstruction ?? string.Empty;
         if (!RealtimeModels.Contains(_realtimeModel))
         {
@@ -105,6 +107,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _selectedProvider = Providers.FirstOrDefault(p => p.Value == _draft.Llm.ProviderId) ?? Providers[0];
         LoadProviderState();
         RefreshModelState();
+        _baseline = Snapshot();
     }
 
     public event Action? CloseRequested;
@@ -135,6 +138,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     ];
 
     public IReadOnlyList<HintProfile> Profiles => HintProfiles.All;
+
+    public IReadOnlyList<AnswerStyleInfo> Styles => AnswerStyles.All;
 
     public ObservableCollection<string> RealtimeModels { get; } = ["gpt-realtime-2.1", "gpt-realtime-2.1-mini"];
 
@@ -279,6 +284,9 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private HintProfile _selectedProfile;
+
+    [ObservableProperty]
+    private AnswerStyleInfo _selectedStyle;
 
     [ObservableProperty]
     private string _customInstruction;
@@ -558,6 +566,43 @@ public sealed partial class SettingsViewModel : ObservableObject
             return;
         }
 
+        ApplyToDraft();
+
+        // Настройки окна могли измениться в оверлее, пока открыт этот диалог.
+        _draft.Overlay = _services.Settings.Overlay;
+
+        var snapshot = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(_draft))!;
+        snapshot.Overlay = _services.Settings.Overlay;
+        Saved?.Invoke(snapshot, Hotkeys);
+        _baseline = Snapshot();
+
+        SaveStatus = Hotkeys.Any(h => h.Problem.Length > 0)
+            ? "Сохранено, но часть горячих клавиш не назначена."
+            : _services.Session.State == SessionState.Stopped
+                ? "Сохранено."
+                : "Сохранено. Звук и распознавание применятся при следующем запуске.";
+    }
+
+    /// <summary>Есть ли изменения, которые ещё не сохранены кнопкой «Сохранить».</summary>
+    public bool HasUnsavedChanges() => Snapshot() != _baseline;
+
+    private string Snapshot()
+    {
+        ApplyToDraft();
+        var overlay = _draft.Overlay;
+        _draft.Overlay = null!;
+        try
+        {
+            return JsonSerializer.Serialize(_draft);
+        }
+        finally
+        {
+            _draft.Overlay = overlay;
+        }
+    }
+
+    private void ApplyToDraft()
+    {
         _draft.Audio.OutputDeviceId = SelectedOutput?.Value;
         _draft.Audio.MicrophoneEnabled = MicEnabled;
         _draft.Audio.MicrophoneDeviceId = SelectedInput?.Value;
@@ -584,6 +629,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _draft.Hints.TurnMergeSeconds = Math.Clamp(TurnMergeSeconds, 0.5, 30);
         _draft.Hints.AutoSettleSeconds = Math.Clamp(AutoSettleSeconds, 0.2, 10);
         _draft.Hints.ProfileId = SelectedProfile.Id;
+        _draft.Hints.AnswerStyle = SelectedStyle.Style;
         _draft.Hints.CustomInstruction = string.IsNullOrWhiteSpace(CustomInstruction) ? null : CustomInstruction.Trim();
 
         _draft.Speech.Engine = SelectedEngine.Value;
@@ -604,19 +650,55 @@ public sealed partial class SettingsViewModel : ObservableObject
         keys.Screen = GestureOf(HotkeyAction.Screen);
         keys.CustomQuestion = GestureOf(HotkeyAction.CustomQuestion);
 
-        // Настройки окна могли измениться в оверлее, пока открыт этот диалог.
-        _draft.Overlay = _services.Settings.Overlay;
-
-        var snapshot = JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(_draft))!;
-        snapshot.Overlay = _services.Settings.Overlay;
-        Saved?.Invoke(snapshot, Hotkeys);
-
-        SaveStatus = Hotkeys.Any(h => h.Problem.Length > 0)
-            ? "Сохранено, но часть горячих клавиш не назначена."
-            : _services.Session.State == SessionState.Stopped
-                ? "Сохранено."
-                : "Сохранено. Звук и распознавание применятся при следующем запуске.";
     }
+
+    private static readonly Dictionary<string, (string Endpoint, string? Model, string Hint)> Presets = new()
+    {
+        ["anthropic"] = (string.Empty, null,
+            "Claude: вставьте ключ sk-ant-… с platform.claude.com, нажмите «Сохранить ключ», затем «Проверить и загрузить список»."),
+        ["openai"] = (string.Empty, null,
+            "OpenAI: вставьте ключ с platform.openai.com/api-keys, нажмите «Сохранить ключ», затем «Проверить и загрузить список»."),
+        ["proxyapi"] = ("https://api.proxyapi.ru/v1", "openai/gpt-6.2-sol",
+            "ProxyAPI: вставьте ключ из личного кабинета. Модели пишутся с приставкой: openai/gpt-6.2-sol, openai/gpt-6.1-terra."),
+        ["openrouter"] = ("https://openrouter.ai/api/v1", null,
+            "OpenRouter: вставьте ключ с openrouter.ai и нажмите «Проверить и загрузить список»."),
+        ["ollama"] = ("http://localhost:11434/v1", null,
+            "Ollama: ключ не нужен. Скачайте модель командой ollama pull qwen3.5:9b и загрузите список."),
+        ["lmstudio"] = ("http://localhost:1234/v1", null,
+            "LM Studio: включите сервер во вкладке Developer, ключ не нужен. Затем загрузите список."),
+    };
+
+    /// <summary>Готовые адреса популярных сервисов: не нужно искать их в документации.</summary>
+    [RelayCommand]
+    private void ApplyPreset(string name)
+    {
+        if (!Presets.TryGetValue(name, out var preset))
+        {
+            return;
+        }
+
+        var providerId = name is "anthropic" or "openai" ? name : "custom";
+        var provider = Providers.FirstOrDefault(p => p.Value == providerId);
+        if (provider is not null && SelectedProvider != provider)
+        {
+            SelectedProvider = provider;
+        }
+
+        if (providerId == "custom")
+        {
+            CustomEndpoint = preset.Endpoint;
+        }
+
+        if (preset.Model is not null && (string.IsNullOrWhiteSpace(SelectedModel) || !SelectedModel.Contains('/')))
+        {
+            SelectedModel = preset.Model;
+        }
+
+        PresetHint = preset.Hint;
+    }
+
+    [ObservableProperty]
+    private string _presetHint = string.Empty;
 
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke();

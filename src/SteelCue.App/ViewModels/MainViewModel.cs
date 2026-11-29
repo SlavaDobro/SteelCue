@@ -69,6 +69,7 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _answerDirty;
     private bool _recognizing;
     private bool _generating;
+    private bool _hintErrorNeedsSettings;
     private bool _asking;
     private bool _syncingExclusion;
     private string? _captureError;
@@ -89,6 +90,8 @@ public sealed partial class MainViewModel : ObservableObject
         _excludeFromCapture = overlay.ExcludeFromCapture;
         _glassBlur = overlay.GlassBlur;
         _answerHeader = BuildAnswerHeader();
+        RefreshStyle();
+        Lines.CollectionChanged += (_, _) => HasLines = Lines.Count > 0;
 
         _uiTimer = new DispatcherTimer(DispatcherPriority.Render, dispatcher) { Interval = TimeSpan.FromMilliseconds(50) };
         _uiTimer.Tick += (_, _) => FlushUi();
@@ -120,6 +123,7 @@ public sealed partial class MainViewModel : ObservableObject
         session.SessionError += message => Post(() =>
         {
             _sessionError = message;
+            RefreshSetup();
             RefreshStatus();
         });
 
@@ -137,12 +141,14 @@ public sealed partial class MainViewModel : ObservableObject
             }
         });
 
+        RefreshSetup();
         RefreshStatus();
     }
 
     public event Action? TranscriptChanged;
 
-    public event Action? SettingsRequested;
+    /// <summary>Открыть настройки на нужной вкладке.</summary>
+    public event Action<int>? SettingsRequested;
 
     public event Action? ExclusionChanged;
 
@@ -185,6 +191,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _answerHeader;
+
+    [ObservableProperty]
+    private string _styleLabel = string.Empty;
+
+    [ObservableProperty]
+    private string _styleTip = string.Empty;
 
     [ObservableProperty]
     private string _questionText = string.Empty;
@@ -239,7 +251,68 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string PauseGlyph => IsPaused ? "" : "";
 
-    public string PauseTip => IsPaused ? "Продолжить" : "Пауза";
+    public string PauseTip => (IsPaused ? "Продолжить" : "Пауза") + $" ({Key(k => k.Pause)})";
+
+    [ObservableProperty]
+    private bool _isSetupNeeded;
+
+    [ObservableProperty]
+    private bool _setupSpeechOk;
+
+    [ObservableProperty]
+    private string _setupSpeechText = string.Empty;
+
+    [ObservableProperty]
+    private bool _setupAiOk;
+
+    [ObservableProperty]
+    private string _setupAiText = string.Empty;
+
+    [ObservableProperty]
+    private bool _showWelcome;
+
+    [ObservableProperty]
+    private bool _hasLines;
+
+    [ObservableProperty]
+    private string _transcriptPlaceholder = string.Empty;
+
+    [ObservableProperty]
+    private string _answerPlaceholder = string.Empty;
+
+    [ObservableProperty]
+    private bool _showAnswerPlaceholder;
+
+    [ObservableProperty]
+    private bool _errorNeedsSettings;
+
+    [ObservableProperty]
+    private string _startTip = string.Empty;
+
+    [ObservableProperty]
+    private string _stopTip = string.Empty;
+
+    [ObservableProperty]
+    private string _askTip = string.Empty;
+
+    [ObservableProperty]
+    private string _cancelTip = string.Empty;
+
+    [ObservableProperty]
+    private string _clearTip = string.Empty;
+
+    [ObservableProperty]
+    private string _autoTip = string.Empty;
+
+    [ObservableProperty]
+    private string _screenTip = string.Empty;
+
+    [ObservableProperty]
+    private string _askOwnTip = string.Empty;
+
+    partial void OnAnswerTextChanged(string value) => RefreshPlaceholders();
+
+    partial void OnIsGeneratingChanged(bool value) => RefreshPlaceholders();
 
     public void HandleHotkey(HotkeyAction action)
     {
@@ -299,6 +372,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var settings = _services.Settings;
         AnswerHeader = BuildAnswerHeader();
+        RefreshStyle();
+        RefreshSetup();
         FontSizeValue = settings.Overlay.FontSize;
         WindowOpacity = settings.Overlay.Opacity;
         IsDarkTheme = settings.Overlay.Theme == AppTheme.Dark;
@@ -488,7 +563,65 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenSettings() => SettingsRequested?.Invoke();
+    private void OpenSettings() => SettingsRequested?.Invoke(AppServices.ModelsTab);
+
+    /// <summary>Открывает настройки там, где не хватает настройки: распознавание или модель ИИ.</summary>
+    [RelayCommand]
+    private void OpenSetup()
+    {
+        var status = _services.GetSetupStatus();
+        SettingsRequested?.Invoke(!status.AiReady || status.SpeechReady ? AppServices.ModelsTab : AppServices.SpeechTab);
+    }
+
+    [RelayCommand]
+    private void OpenSpeechSetup() => SettingsRequested?.Invoke(AppServices.SpeechTab);
+
+    [RelayCommand]
+    private void OpenModelsSetup() => SettingsRequested?.Invoke(AppServices.ModelsTab);
+
+    /// <summary>Пересчитывает чек-лист первого запуска (после настроек или сохранения ключа).</summary>
+    public void RefreshSetup()
+    {
+        var status = _services.GetSetupStatus();
+        SetupSpeechOk = status.SpeechReady;
+        SetupSpeechText = status.SpeechText;
+        SetupAiOk = status.AiReady;
+        SetupAiText = status.AiText;
+        IsSetupNeeded = !status.IsComplete;
+        RefreshPlaceholders();
+    }
+
+    private void RefreshPlaceholders()
+    {
+        HasLines = Lines.Count > 0;
+        TranscriptPlaceholder = IsRunning || _sessionState == SessionState.Loading
+            ? (IsPaused ? "Пауза. Нажмите ⏸ ещё раз, чтобы продолжить." : "Слушаю… Реплики собеседника появятся здесь.")
+            : $"Нажмите ▶ ({Key(k => k.StartStop)}), чтобы начать слушать собеседника.";
+
+        ShowWelcome = IsSetupNeeded && string.IsNullOrEmpty(AnswerText) && !IsGenerating;
+        AnswerPlaceholder = IsGenerating
+            ? "Модель думает…"
+            : IsAutoMode
+                ? $"Подсказка появится здесь сама после вопроса собеседника. {Key(k => k.Ask)} — спросить сразу."
+                : $"Нажмите «Подсказать» или {Key(k => k.Ask)}, чтобы получить подсказку.";
+        ShowAnswerPlaceholder = !ShowWelcome && string.IsNullOrEmpty(AnswerText);
+
+        StartTip = $"Начать слушать ({Key(k => k.StartStop)})";
+        StopTip = $"Остановить ({Key(k => k.StartStop)})";
+        AskTip = $"Подсказка по последнему вопросу ({Key(k => k.Ask)})";
+        CancelTip = $"Отменить генерацию ({Key(k => k.Cancel)})";
+        ClearTip = $"Очистить контекст ({Key(k => k.ClearContext)})";
+        AutoTip = $"Автоматическая подсказка после законченного вопроса ({Key(k => k.ToggleAuto)})";
+        ScreenTip = $"Модель посмотрит на экран: задача, код, слайд ({Key(k => k.Screen)})";
+        AskOwnTip = $"Задать свой вопрос ({Key(k => k.CustomQuestion)})";
+        OnPropertyChanged(nameof(PauseTip));
+    }
+
+    private string Key(Func<SteelCue.Core.Settings.HotkeySettings, string> pick)
+    {
+        var gesture = pick(_services.Settings.Hotkeys);
+        return string.IsNullOrWhiteSpace(gesture) ? "клавиша не назначена" : gesture;
+    }
 
     [RelayCommand]
     private void IncreaseFont() => FontSizeValue = Math.Min(28, FontSizeValue + 1);
@@ -498,6 +631,24 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void ToggleTheme() => IsDarkTheme = !IsDarkTheme;
+
+    /// <summary>Переключает стиль ответа по кругу; применяется к следующим подсказкам.</summary>
+    [RelayCommand]
+    private void CycleStyle()
+    {
+        var hints = _services.Settings.Hints;
+        hints.AnswerStyle = AnswerStyles.Next(hints.AnswerStyle);
+        _services.SaveSettings();
+        RefreshStyle();
+        ShowNotice($"Стиль ответа: {AnswerStyles.Get(hints.AnswerStyle).Name}. Нажмите ↻, чтобы переписать текущий ответ.");
+    }
+
+    private void RefreshStyle()
+    {
+        var style = AnswerStyles.Get(_services.Settings.Hints.AnswerStyle);
+        StyleLabel = style.ShortName;
+        StyleTip = $"Стиль ответа: {style.Name}. Нажмите, чтобы сменить";
+    }
 
     [RelayCommand]
     private void Minimize() => MinimizeRequested?.Invoke();
@@ -526,6 +677,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnIsAutoModeChanged(bool value)
     {
+        RefreshPlaceholders();
         _services.Settings.Hints.AutoMode = value;
         _services.Hints.AutoEnabled = value;
         _services.Hints.ResetProviderBlocks();
@@ -759,6 +911,11 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         _hintError = failed.Message;
+        _hintErrorNeedsSettings = failed.Kind is SteelCue.Core.Llm.LlmErrorKind.NotConfigured
+            or SteelCue.Core.Llm.LlmErrorKind.InvalidKey
+            or SteelCue.Core.Llm.LlmErrorKind.QuotaExceeded
+            or SteelCue.Core.Llm.LlmErrorKind.ModelNotFound
+            or SteelCue.Core.Llm.LlmErrorKind.Forbidden;
         RefreshStatus();
     }
 
@@ -782,6 +939,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var error = _captureError ?? _sessionError ?? _hintError;
         ErrorText = error ?? string.Empty;
+        ErrorNeedsSettings = _captureError is null
+                             && ((_sessionError is not null && IsSetupNeeded)
+                                 || (_sessionError is null && _hintError is not null && _hintErrorNeedsSettings));
+        RefreshPlaceholders();
 
         (Activity, StatusText) = error is not null
             ? (ActivityKind.Error, "Ошибка")

@@ -16,7 +16,7 @@ public partial class SettingsWindow : Window
     private readonly OverlayWindow _owner;
     private readonly SettingsViewModel _viewModel;
 
-    public SettingsWindow(AppServices services, OverlayWindow owner, MainViewModel overlay)
+    public SettingsWindow(AppServices services, OverlayWindow owner, MainViewModel overlay, int initialTab = 0)
     {
         Overlay = overlay;
         InitializeComponent();
@@ -27,6 +27,8 @@ public partial class SettingsWindow : Window
         DataContext = _viewModel;
 
         _viewModel.CloseRequested += Close;
+        SelectTab(initialTab);
+        Closing += OnClosingWithChanges;
         _viewModel.Saved += OnSaved;
         _viewModel.FilesRequested += OnFilesRequested;
         Closed += (_, _) =>
@@ -39,6 +41,29 @@ public partial class SettingsWindow : Window
 
     /// <summary>Вкладка «Окно» меняет параметры оверлея сразу.</summary>
     public MainViewModel Overlay { get; }
+
+    public void SelectTab(int index) => Tabs.SelectedIndex = Math.Clamp(index, 0, Tabs.Items.Count - 1);
+
+    /// <summary>Не теряем изменения: если что-то поменяли и не сохранили, спрашиваем.</summary>
+    private void OnClosingWithChanges(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_viewModel.HasUnsavedChanges())
+        {
+            return;
+        }
+
+        var answer = MessageBox.Show(this, "Сохранить изменения в настройках?", "SteelCue",
+            MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.Cancel)
+        {
+            e.Cancel = true;
+        }
+        else if (answer == MessageBoxResult.Yes)
+        {
+            _viewModel.SaveCommand.Execute(null);
+            e.Cancel = _viewModel.HasUnsavedChanges();
+        }
+    }
 
     private void OnSaved(AppSettings settings, IReadOnlyList<HotkeyRow> rows)
     {

@@ -235,17 +235,23 @@ public partial class OverlayWindow : Window
         }
     }
 
-    private void OpenSettings()
+    private void OpenSettings(int tab)
     {
         if (_settingsWindow is not null)
         {
+            _settingsWindow.SelectTab(tab);
             _settingsWindow.Activate();
             return;
         }
 
-        _settingsWindow = new SettingsWindow(_services, this, _viewModel);
+        _settingsWindow = new SettingsWindow(_services, this, _viewModel, tab);
         _exclusion.Ensure(new WindowInteropHelper(_settingsWindow).EnsureHandle());
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            // Ключ или модель могли появиться без «Сохранить»: обновляем чек-лист.
+            _viewModel.RefreshSetup();
+        };
         _settingsWindow.Show();
         _settingsWindow.Activate();
     }

@@ -77,11 +77,72 @@ public sealed class AppServices : IAsyncDisposable
 
     public bool IsRealtimeMode => Settings.Speech.Engine == SpeechEngine.OpenAiRealtime;
 
+    /// <summary>Номера вкладок окна настроек.</summary>
+    public const int ModelsTab = 0;
+    public const int SpeechTab = 2;
+
+    /// <summary>Что ещё нужно настроить перед работой. Ключи не читаются наружу, только факт их наличия.</summary>
+    public SetupStatus GetSetupStatus()
+    {
+        bool HasKey(string providerId)
+        {
+            try
+            {
+                return !string.IsNullOrEmpty(Secrets.Get(SecretName(providerId)));
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                return false;
+            }
+        }
+
+        if (IsRealtimeMode)
+        {
+            var ready = HasKey("openai") || !string.IsNullOrWhiteSpace(Settings.Speech.RealtimeEndpoint);
+            var text = ready ? "Режим Realtime: ключ OpenAI добавлен" : "Добавьте ключ OpenAI для режима Realtime";
+            return new SetupStatus(ready, text, ready, ready ? $"Отвечает {Settings.Speech.RealtimeModel}" : "Ответы даёт та же Realtime-модель");
+        }
+
+        var spec = SteelCue.Speech.Whisper.WhisperModelManager.Find(Settings.Speech.ModelName);
+        var speechReady = spec is not null && SteelCue.Speech.Whisper.WhisperModelManager.IsInstalled(spec);
+        var speechText = speechReady
+            ? $"Распознавание: модель {spec!.Name} установлена"
+            : "Скачайте модель распознавания речи";
+
+        var provider = Providers.Find(Settings.Llm.ProviderId);
+        var model = provider is null ? null : Settings.Llm.Models.GetValueOrDefault(provider.Id) ?? provider.SuggestedModel;
+        string aiText;
+        bool aiReady;
+        if (provider is null)
+        {
+            (aiReady, aiText) = (false, "Выберите ИИ-провайдера");
+        }
+        else if (provider.Traits.RequiresEndpoint && string.IsNullOrWhiteSpace(Settings.Llm.CustomEndpoint))
+        {
+            (aiReady, aiText) = (false, "Укажите адрес сервера ИИ");
+        }
+        else if (provider.Traits.RequiresApiKey && !HasKey(provider.Id))
+        {
+            (aiReady, aiText) = (false, $"Добавьте API-ключ ({provider.DisplayName})");
+        }
+        else if (string.IsNullOrWhiteSpace(model))
+        {
+            (aiReady, aiText) = (false, "Выберите модель ИИ");
+        }
+        else
+        {
+            (aiReady, aiText) = (true, $"ИИ: {model}");
+        }
+
+        return new SetupStatus(speechReady, speechText, aiReady, aiText);
+    }
+
     public MeetingContext BuildMeetingContext() => new(
         Settings.Hints.MeetingTopic,
         Settings.Hints.ReferenceText,
         HintProfiles.Find(Settings.Hints.ProfileId).Instruction,
-        Settings.Hints.CustomInstruction);
+        Settings.Hints.CustomInstruction,
+        AnswerStyles.Get(Settings.Hints.AnswerStyle).Instruction);
 
     /// <summary>Параметры сессии Realtime. Ключ берётся от провайдера OpenAI.</summary>
     public RealtimeOptions BuildRealtimeOptions()
@@ -259,4 +320,9 @@ public sealed class AppServices : IAsyncDisposable
 
         return topic.Length <= MaxPromptChars ? topic : topic[..MaxPromptChars];
     }
+}
+
+public sealed record SetupStatus(bool SpeechReady, string SpeechText, bool AiReady, string AiText)
+{
+    public bool IsComplete => SpeechReady && AiReady;
 }

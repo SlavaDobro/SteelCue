@@ -134,13 +134,13 @@
 
                     <Border CornerRadius="17" Padding="2" Background="{DynamicResource CueSurface}" BorderBrush="{DynamicResource CueCardBorder}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
-                            <Button Style="{StaticResource IconButton}" Content="&#xE768;" ToolTip="Начать"
+                            <Button Style="{StaticResource IconButton}" Content="&#xE768;" ToolTip="{Binding StartTip}"
                                     AutomationProperties.AutomationId="StartButton" AutomationProperties.Name="Начать"
                                     IsEnabled="{Binding CanStart}" Command="{Binding StartCommand}" Foreground="{DynamicResource CueGood}" />
                             <Button Style="{StaticResource IconButton}" Content="{Binding PauseGlyph}" ToolTip="{Binding PauseTip}"
                                     AutomationProperties.AutomationId="PauseButton" AutomationProperties.Name="Пауза"
                                     IsEnabled="{Binding CanPause}" Command="{Binding PauseCommand}" />
-                            <Button Style="{StaticResource IconButton}" Content="&#xE71A;" ToolTip="Остановить"
+                            <Button Style="{StaticResource IconButton}" Content="&#xE71A;" ToolTip="{Binding StopTip}"
                                     AutomationProperties.AutomationId="StopButton" AutomationProperties.Name="Остановить"
                                     IsEnabled="{Binding CanStop}" Command="{Binding StopCommand}" />
                         </StackPanel>
@@ -169,7 +169,7 @@
 
                     <ToggleButton Grid.Column="2" Style="{StaticResource IconButton}" Width="58" FontFamily="{StaticResource UiFont}" FontSize="12"
                                   AutomationProperties.AutomationId="AutoToggle" AutomationProperties.Name="Автоматический режим"
-                                  ToolTip="Автоматическая подсказка после законченного вопроса"
+                                  ToolTip="{Binding AutoTip}"
                                   IsChecked="{Binding IsAutoMode}" Content="Авто" />
                 </Grid>
 
@@ -182,6 +182,18 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <TextBlock Style="{StaticResource SectionLabel}" Margin="14,10,14,4" Text="РАСШИФРОВКА" />
+                        <TextBlock Grid.Row="1" Margin="14,4,14,10" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource CueMuted}"
+                                   AutomationProperties.AutomationId="TranscriptPlaceholder" Text="{Binding TranscriptPlaceholder}" IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasLines}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <ScrollViewer x:Name="TranscriptScroll" Grid.Row="1" Focusable="False" VerticalScrollBarVisibility="Auto" Padding="14,0,12,10">
                             <ItemsControl x:Name="TranscriptList" AutomationProperties.AutomationId="TranscriptList" Focusable="False"
                                           ItemsSource="{Binding Lines}" FontSize="{Binding FontSizeValue}">
@@ -248,6 +260,10 @@
                                            AutomationProperties.AutomationId="AnswerHeader" Text="{Binding AnswerHeader}" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Style="{StaticResource ChipButton}" Height="24" Padding="10,0" Margin="0,0,6,0" VerticalAlignment="Center"
+                                        FontSize="11.5" Foreground="{DynamicResource CueAccent}"
+                                        AutomationProperties.AutomationId="StyleButton" AutomationProperties.Name="Стиль ответа"
+                                        Content="{Binding StyleLabel}" ToolTip="{Binding StyleTip}" Command="{Binding CycleStyleCommand}" />
                                 <Button Style="{StaticResource IconButton}" Width="28" Height="28" FontSize="12" Content="&#xE72C;" ToolTip="Запросить новый ответ"
                                         AutomationProperties.AutomationId="RegenerateButton" AutomationProperties.Name="Повторить" Command="{Binding RegenerateCommand}" />
                                 <Button Style="{StaticResource IconButton}" Width="28" Height="28" FontSize="12" Content="&#xE8C8;" ToolTip="Копировать ответ"
@@ -266,6 +282,64 @@
                                 </ControlTemplate>
                             </TextBox.Template>
                         </TextBox>
+
+                        <TextBlock Grid.Row="2" Margin="14,0,14,12" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource CueMuted}"
+                                   AutomationProperties.AutomationId="AnswerPlaceholder" Text="{Binding AnswerPlaceholder}" IsHitTestVisible="False"
+                                   Visibility="{Binding ShowAnswerPlaceholder, Converter={StaticResource BoolToVisibility}}" />
+
+                        <!-- Первый запуск: что ещё нужно настроить -->
+                        <Border Grid.Row="1" Grid.RowSpan="2" Margin="10,0,10,10" Padding="14,12" CornerRadius="12"
+                                Background="{DynamicResource CueSurface}" BorderBrush="{DynamicResource CueCardBorder}" BorderThickness="1"
+                                AutomationProperties.AutomationId="WelcomeCard"
+                                Visibility="{Binding ShowWelcome, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel>
+                                <TextBlock Text="Добро пожаловать в SteelCue" FontFamily="{StaticResource DisplayFont}" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock Margin="0,4,0,10" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource CueMuted}"
+                                           Text="Осталось пара шагов, и подсказки начнут приходить сами." />
+                                <Button Style="{StaticResource ChipButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,6" Padding="12,6"
+                                        AutomationProperties.AutomationId="SetupSpeech" Command="{Binding OpenSpeechSetupCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="&#xEA3A;" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource CueWarn}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SetupSpeechOk}" Value="True">
+                                                            <Setter Property="Text" Value="&#xE73E;" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource CueGood}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding SetupSpeechText}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource ChipButton}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,0,10" Padding="12,6"
+                                        AutomationProperties.AutomationId="SetupAi" Command="{Binding OpenModelsSetupCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="{StaticResource IconFont}" VerticalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="&#xEA3A;" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource CueWarn}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding SetupAiOk}" Value="True">
+                                                            <Setter Property="Text" Value="&#xE73E;" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource CueGood}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding SetupAiText}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource PrimaryButton}" HorizontalAlignment="Left" AutomationProperties.AutomationId="OpenSetup"
+                                        Content="Открыть настройки" Command="{Binding OpenSetupCommand}" />
+                            </StackPanel>
+                        </Border>
                     </Grid>
                 </Border>
 
@@ -285,10 +359,15 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock AutomationProperties.AutomationId="ErrorText" FontSize="12" Foreground="{DynamicResource CueDanger}"
                                        TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding ErrorText}" />
-                            <Button Grid.Column="1" Style="{StaticResource IconButton}" Width="20" Height="20" FontSize="9" Content="&#xE711;"
+                            <Button Grid.Column="1" Style="{StaticResource ChipButton}" Margin="8,0,4,0" Height="24" Padding="10,0"
+                                    Foreground="{DynamicResource CueDanger}" Content="Настроить" AutomationProperties.AutomationId="ErrorSettings"
+                                    Visibility="{Binding ErrorNeedsSettings, Converter={StaticResource BoolToVisibility}}"
+                                    Command="{Binding OpenSetupCommand}" />
+                            <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="20" Height="20" FontSize="9" Content="&#xE711;"
                                     Foreground="{DynamicResource CueDanger}" ToolTip="Скрыть" AutomationProperties.Name="Скрыть ошибку"
                                     Command="{Binding DismissErrorCommand}" />
                         </Grid>
@@ -299,9 +378,9 @@
                                 AutomationProperties.AutomationId="FollowUpsButton" Command="{Binding FollowUpsCommand}" />
                         <Button Style="{StaticResource ChipButton}" Content="Итог" ToolTip="Краткий итог разговора"
                                 AutomationProperties.AutomationId="RecapButton" Command="{Binding RecapCommand}" />
-                        <Button Style="{StaticResource ChipButton}" Content="Экран" ToolTip="Анализ экрана (Ctrl+Alt+B)"
+                        <Button Style="{StaticResource ChipButton}" Content="Экран" ToolTip="{Binding ScreenTip}"
                                 AutomationProperties.AutomationId="ScreenButton" Command="{Binding AnalyzeScreenCommand}" />
-                        <Button Style="{StaticResource ChipButton}" Content="Спросить…" ToolTip="Свой вопрос (Ctrl+Alt+A)"
+                        <Button Style="{StaticResource ChipButton}" Content="Спросить…" ToolTip="{Binding AskOwnTip}"
                                 AutomationProperties.AutomationId="AskOwnButton" Command="{Binding AskOwnCommand}" />
                     </WrapPanel>
                     <TextBlock Margin="2,0,0,8" FontSize="12" Foreground="{DynamicResource CueMuted}" TextWrapping="Wrap"
@@ -325,16 +404,16 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Button Style="{StaticResource PrimaryButton}" AutomationProperties.AutomationId="AskButton" Command="{Binding AskCommand}">
+                        <Button Style="{StaticResource PrimaryButton}" AutomationProperties.AutomationId="AskButton" ToolTip="{Binding AskTip}" Command="{Binding AskCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE945;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" />
                                 <TextBlock Margin="7,0,0,0" Text="Подсказать" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="Отменить генерацию"
+                        <Button Grid.Column="1" Margin="6,0,0,0" Style="{StaticResource IconButton}" Content="&#xE711;" ToolTip="{Binding CancelTip}"
                                 AutomationProperties.AutomationId="CancelButton" AutomationProperties.Name="Отменить генерацию"
                                 IsEnabled="{Binding IsGenerating}" Command="{Binding CancelGenerationCommand}" />
-                        <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="Очистить контекст"
+                        <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="{Binding ClearTip}"
                                 AutomationProperties.AutomationId="ClearButton" AutomationProperties.Name="Очистить контекст"
                                 Command="{Binding ClearContextCommand}" />
 

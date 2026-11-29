@@ -14,7 +14,86 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TabControl Margin="12,10,12,0">
+        <TabControl x:Name="Tabs" Margin="12,10,12,0">
+            <TabItem Header="Модели ИИ">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="4,4,14,14">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Быстрый выбор: где у вас ключ?" />
+                        <WrapPanel>
+                            <Button Margin="0,0,6,6" Content="Claude (Anthropic)" Command="{Binding ApplyPresetCommand}" CommandParameter="anthropic" />
+                            <Button Margin="0,0,6,6" Content="OpenAI" Command="{Binding ApplyPresetCommand}" CommandParameter="openai" />
+                            <Button Margin="0,0,6,6" Content="ProxyAPI" Command="{Binding ApplyPresetCommand}" CommandParameter="proxyapi" AutomationProperties.AutomationId="PresetProxyApi" />
+                            <Button Margin="0,0,6,6" Content="OpenRouter" Command="{Binding ApplyPresetCommand}" CommandParameter="openrouter" />
+                            <Button Margin="0,0,6,6" Content="Ollama (бесплатно, на ПК)" Command="{Binding ApplyPresetCommand}" CommandParameter="ollama" />
+                            <Button Margin="0,0,6,6" Content="LM Studio (на ПК)" Command="{Binding ApplyPresetCommand}" CommandParameter="lmstudio" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="PresetHint" Text="{Binding PresetHint}" Foreground="{DynamicResource CueAccent}" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Провайдер" />
+                        <ComboBox AutomationProperties.AutomationId="Provider" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" />
+
+                        <StackPanel Visibility="{Binding IsCustomProvider, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Адрес сервера (Base URL)" />
+                            <TextBox AutomationProperties.AutomationId="CustomEndpoint" Text="{Binding CustomEndpoint, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="HTTP без шифрования разрешён только для этого компьютера и локальной сети." />
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="API-ключ" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <PasswordBox x:Name="KeyBox" AutomationProperties.AutomationId="ApiKey" />
+                            <Button Grid.Column="1" Margin="8,0,0,0" Content="Сохранить ключ" Click="OnSaveKey" />
+                            <Button Grid.Column="2" Margin="8,0,0,0" Content="Удалить" Command="{Binding DeleteKeyCommand}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="KeyStatus" Text="{Binding KeyStatus}" />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Модель" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox AutomationProperties.AutomationId="LlmModel" IsEditable="True" ItemsSource="{Binding AvailableModels}"
+                                      Text="{Binding SelectedModel, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Column="1" Margin="8,0,0,0" AutomationProperties.AutomationId="LoadModels" Content="Проверить и загрузить список" Command="{Binding LoadModelsCommand}" />
+                        </Grid>
+                        <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="ModelsStatus" Text="{Binding ModelsStatus}" />
+
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Лимит токенов ответа" />
+                                <TextBox Text="{Binding MaxOutputTokens}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Тайм-аут ожидания, с" />
+                                <TextBox Text="{Binding TimeoutSeconds}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel Visibility="{Binding ShowsReasoning, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Глубина размышлений" />
+                            <ComboBox AutomationProperties.AutomationId="ReasoningLevel" ItemsSource="{Binding ReasoningLevels}" SelectedItem="{Binding SelectedReasoning}" />
+                            <TextBlock Style="{StaticResource Hint}"
+                                       Text="Новые модели GPT сначала думают, потом отвечают. Чем меньше глубина, тем быстрее подсказка; для трудных задач по коду поставьте «Высокую». Если модель не поддерживает уровень, программа подберёт ближайший." />
+                        </StackPanel>
+
+                        <CheckBox Margin="0,16,0,0" AutomationProperties.AutomationId="ClaudeFastMode"
+                                  Content="Быстрый режим Claude" IsChecked="{Binding ClaudeFastMode}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Ответ пишется до 2,5 раза быстрее, но стоит вдвое дороже. Работает с claude-opus-5-5 и claude-fable-5-2; при исчерпании лимита быстрого режима ответ придёт на обычной скорости." />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
             <TabItem Header="Звук">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="4,4,14,14">
@@ -89,74 +168,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Header="Модели ИИ">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="4,4,14,14">
-                        <TextBlock Style="{StaticResource FieldLabel}" Text="Провайдер" />
-                        <ComboBox AutomationProperties.AutomationId="Provider" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}" />
-
-                        <StackPanel Visibility="{Binding IsCustomProvider, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Style="{StaticResource FieldLabel}" Text="Адрес сервера (Base URL)" />
-                            <TextBox AutomationProperties.AutomationId="CustomEndpoint" Text="{Binding CustomEndpoint, UpdateSourceTrigger=PropertyChanged}" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Например http://localhost:11434/v1. HTTP разрешён только для этого компьютера и локальной сети." />
-                        </StackPanel>
-
-                        <TextBlock Style="{StaticResource FieldLabel}" Text="API-ключ" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <PasswordBox x:Name="KeyBox" AutomationProperties.AutomationId="ApiKey" />
-                            <Button Grid.Column="1" Margin="8,0,0,0" Content="Сохранить ключ" Click="OnSaveKey" />
-                            <Button Grid.Column="2" Margin="8,0,0,0" Content="Удалить" Command="{Binding DeleteKeyCommand}" />
-                        </Grid>
-                        <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="KeyStatus" Text="{Binding KeyStatus}" />
-
-                        <TextBlock Style="{StaticResource FieldLabel}" Text="Модель" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ComboBox AutomationProperties.AutomationId="LlmModel" IsEditable="True" ItemsSource="{Binding AvailableModels}"
-                                      Text="{Binding SelectedModel, UpdateSourceTrigger=PropertyChanged}" />
-                            <Button Grid.Column="1" Margin="8,0,0,0" AutomationProperties.AutomationId="LoadModels" Content="Проверить и загрузить список" Command="{Binding LoadModelsCommand}" />
-                        </Grid>
-                        <TextBlock Style="{StaticResource Hint}" AutomationProperties.AutomationId="ModelsStatus" Text="{Binding ModelsStatus}" />
-
-                        <Grid Margin="0,4,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Лимит токенов ответа" />
-                                <TextBox Text="{Binding MaxOutputTokens}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Тайм-аут ожидания, с" />
-                                <TextBox Text="{Binding TimeoutSeconds}" />
-                            </StackPanel>
-                        </Grid>
-
-                        <StackPanel Visibility="{Binding ShowsReasoning, Converter={StaticResource BoolToVisibility}}">
-                            <TextBlock Style="{StaticResource FieldLabel}" Text="Глубина размышлений" />
-                            <ComboBox AutomationProperties.AutomationId="ReasoningLevel" ItemsSource="{Binding ReasoningLevels}" SelectedItem="{Binding SelectedReasoning}" />
-                            <TextBlock Style="{StaticResource Hint}"
-                                       Text="Новые модели GPT сначала думают, потом отвечают. Чем меньше глубина, тем быстрее подсказка; для трудных задач по коду поставьте «Высокую». Если модель не поддерживает уровень, программа подберёт ближайший." />
-                        </StackPanel>
-
-                        <CheckBox Margin="0,16,0,0" AutomationProperties.AutomationId="ClaudeFastMode"
-                                  Content="Быстрый режим Claude" IsChecked="{Binding ClaudeFastMode}" />
-                        <TextBlock Style="{StaticResource Hint}"
-                                   Text="Ответ пишется до 2,5 раза быстрее, но стоит вдвое дороже. Работает с claude-opus-5-5 и claude-fable-5-2; при исчерпании лимита быстрого режима ответ придёт на обычной скорости." />
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
             <TabItem Header="Подсказки">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="4,4,14,14">
@@ -165,6 +176,10 @@
                         <TextBlock Style="{StaticResource FieldLabel}" Text="Профиль" />
                         <ComboBox AutomationProperties.AutomationId="Profile" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" />
                         <TextBlock Style="{StaticResource Hint}" Text="Профиль подстраивает подсказки под тип разговора." />
+
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Стиль ответа" />
+                        <ComboBox AutomationProperties.AutomationId="AnswerStyle" ItemsSource="{Binding Styles}" SelectedItem="{Binding SelectedStyle}" />
+                        <TextBlock Style="{StaticResource Hint}" Text="«Простыми словами» — разговорно, без умных терминов, так, чтобы легко сказать вслух. Стиль меняется и прямо в окне подсказки кнопкой рядом с ↻." />
 
                         <TextBlock Style="{StaticResource FieldLabel}" Text="Свои пожелания к подсказкам" />
                         <TextBox AutomationProperties.AutomationId="CustomInstruction" Height="60" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="1000"

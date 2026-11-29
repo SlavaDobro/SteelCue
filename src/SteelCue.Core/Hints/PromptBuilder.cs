@@ -8,7 +8,8 @@ public sealed record MeetingContext(
     string? Topic,
     string? ReferenceText,
     string? ProfileInstruction = null,
-    string? CustomInstruction = null);
+    string? CustomInstruction = null,
+    string? StyleInstruction = null);
 
 public sealed record BuiltPrompt(string SystemPrompt, string? StableContext, string UserPrompt);
 
@@ -39,6 +40,11 @@ public static class PromptBuilder
         if (!string.IsNullOrWhiteSpace(meeting.ProfileInstruction))
         {
             builder.Append("\n\nТип разговора: ").Append(meeting.ProfileInstruction.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(meeting.StyleInstruction))
+        {
+            builder.Append("\n\nСтиль ответа: ").Append(meeting.StyleInstruction.Trim());
         }
 
         if (!string.IsNullOrWhiteSpace(meeting.CustomInstruction))

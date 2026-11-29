@@ -100,6 +100,8 @@ public sealed class HintSettings
 
     public string ProfileId { get; set; } = "general";
 
+    public Hints.AnswerStyle AnswerStyle { get; set; } = Hints.AnswerStyle.Standard;
+
     public string? CustomInstruction { get; set; }
 
     public int ContextEntries { get; set; } = 40;

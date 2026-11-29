@@ -297,3 +297,61 @@ public class ProfileTests
         }
     }
 }
+
+public class AnswerStyleTests
+{
+    [Fact]
+    public void Simple_style_asks_for_plain_words_and_keeps_core_rules()
+    {
+        var prompt = PromptBuilder.BuildSystemPrompt(new MeetingContext(
+            null, null, HintProfiles.Find("interview").Instruction, "Добавляй пример", AnswerStyles.Get(AnswerStyle.Simple).Instruction));
+
+        Assert.StartsWith(PromptBuilder.CoreInstruction, prompt);
+        Assert.Contains("Стиль ответа: Пиши простыми разговорными словами", prompt);
+        Assert.True(prompt.IndexOf("Тип разговора", StringComparison.Ordinal) < prompt.IndexOf("Стиль ответа", StringComparison.Ordinal));
+        Assert.True(prompt.IndexOf("Стиль ответа", StringComparison.Ordinal) < prompt.IndexOf("Пожелания пользователя", StringComparison.Ordinal));
+        Assert.Contains("Не выдумывай факты", prompt);
+    }
+
+    [Fact]
+    public void Standard_style_adds_nothing()
+    {
+        Assert.Null(AnswerStyles.Get(AnswerStyle.Standard).Instruction);
+        Assert.Equal(PromptBuilder.SystemPrompt, PromptBuilder.BuildSystemPrompt(new MeetingContext(null, null)));
+    }
+
+    [Fact]
+    public void Styles_cycle_through_all_values()
+    {
+        var seen = new List<AnswerStyle>();
+        var style = AnswerStyle.Standard;
+        for (var i = 0; i < AnswerStyles.All.Count; i++)
+        {
+            seen.Add(style);
+            style = AnswerStyles.Next(style);
+        }
+
+        Assert.Equal(AnswerStyle.Standard, style);
+        Assert.Equal(AnswerStyles.All.Count, seen.Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Style_reaches_the_model_request()
+    {
+        var store = new ConversationStore();
+        var provider = new ScriptedProvider();
+        await using var hints = new HintOrchestrator(
+            store,
+            () => new HintRuntime(provider, new LlmConnection(null), "m", 100, TimeSpan.FromSeconds(5),
+                new MeetingContext(null, null, StyleInstruction: AnswerStyles.Get(AnswerStyle.Simple).Instruction)),
+            () => false);
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        hints.Finished += _ => finished.TrySetResult();
+
+        store.TryAdd(Speaker.Remote, "Что такое замыкание в JavaScript?", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, "ru", out _);
+        hints.RequestManual();
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Contains("простыми разговорными словами", Assert.Single(provider.Requests).SystemPrompt);
+    }
+}
