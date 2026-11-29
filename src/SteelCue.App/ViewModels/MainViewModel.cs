@@ -162,9 +162,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     public event Action? CustomQuestionRequested;
 
-    /// <summary>Открыть окно тренировки собеседования.</summary>
-    public event Action? PracticeRequested;
-
     public ObservableCollection<TranscriptLine> Lines { get; } = [];
 
     [ObservableProperty]
@@ -467,9 +464,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void AskOwn() => CustomQuestionRequested?.Invoke();
-
-    [RelayCommand]
-    private void OpenPractice() => PracticeRequested?.Invoke();
 
     /// <summary>Свой вопрос пользователя, при желании со снимком экрана.</summary>
     public Task SubmitCustomAsync(string question, LlmImage? screenshot) =>
